@@ -231,7 +231,7 @@
     "//third_party/images:images.bzl%images": {
       "general": {
         "bzlTransitiveDigest": "QarGnYuOv+e0zcegzLgXf72+SC9lguSGRn25sdbavE0=",
-        "usagesDigest": "PLhNwh4FJESDxZBGWNo4M+gtxVDLpp0PEKukbjNEFPw=",
+        "usagesDigest": "p17vBdyXDy539kuh+xWSUbXRyXEymvP05aW9tNVC6Jg=",
         "recordedInputs": [
           "REPO_MAPPING:,rules_img rules_img+",
           "REPO_MAPPING:rules_img+,bazel_skylib bazel_skylib+",
@@ -509,7 +509,7 @@
     "@@toolchains_buildbuddy+//:extensions.bzl%buildbuddy": {
       "general": {
         "bzlTransitiveDigest": "YThiSErJv+jiCHJzZIEyk0yegQRS/x+T/ce309eGTvA=",
-        "usagesDigest": "J0HcbPiAov+OJGsOl661Ijutvxwdhen+cNcai8lsWe0=",
+        "usagesDigest": "V0wQT59WLKEoQ0JXUMdJMxveQBZYoKCWp16liE+/eMk=",
         "recordedInputs": [],
         "generatedRepoSpecs": {
           "buildbuddy_toolchain": {

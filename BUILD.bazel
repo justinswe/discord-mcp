@@ -1,5 +1,5 @@
 load("@gazelle//:def.bzl", "gazelle")
-load("@rules_go//go:def.bzl", "go_binary", "go_library", "go_test")
+load("@rules_go//go:def.bzl", "go_library", "go_test")
 load("//tools/container/go:defs.bzl", "go_container_image")
 
 MODULE_VERSION = module_version()
@@ -9,26 +9,25 @@ gazelle(
 )
 
 go_library(
-    name = "discord-mcp_lib",
-    srcs = ["main.go"],
-    importpath = "github.com/justinswe/discord-mcp",
-    visibility = ["//visibility:private"],
-)
-
-go_binary(
     name = "discord-mcp",
-    embed = [":discord-mcp_lib"],
-    pure = "on",
+    srcs = [
+        "client.go",
+        "list.go",
+        "mcp.go",
+        "read.go",
+        "render.go",
+        "search.go",
+        "write.go",
+    ],
+    importpath = "github.com/justinswe/discord-mcp",
     visibility = ["//visibility:public"],
-    x_defs = {
-        "github.com/justinswe/discord-mcp.version": MODULE_VERSION,
-    },
-)
-
-go_test(
-    name = "discord-mcp_test",
-    srcs = ["main_test.go"],
-    embed = [":discord-mcp_lib"],
+    deps = [
+        "//internal/discord",
+        "@com_github_bwmarrin_discordgo//:discordgo",
+        "@com_github_justinswe_std//errors",
+        "@com_github_modelcontextprotocol_go_sdk//mcp",
+        "@org_uber_go_zap//:zap",
+    ],
 )
 
 platform(
@@ -43,10 +42,27 @@ go_container_image(
     name = "image",
     additional_tags = {"latest": "latest"},
     base = "@distroless_base_debian13_nonroot",
-    binary = ":discord-mcp",
+    binary = "//cmd/discord-mcp",
     platform = ":linux_amd64",
     registry = "index.docker.io",
     repository = "justinswe/discord-mcp",
     tag = MODULE_VERSION,
     visibility = ["//visibility:public"],
+)
+
+go_test(
+    name = "discord-mcp_test",
+    srcs = [
+        "discordmcp_test.go",
+        "example_test.go",
+    ],
+    embed = [":discord-mcp"],
+    deps = [
+        "//internal/discord",
+        "@com_github_bwmarrin_discordgo//:discordgo",
+        "@com_github_justinswe_std//errors",
+        "@com_github_modelcontextprotocol_go_sdk//mcp",
+        "@com_github_stretchr_testify//assert",
+        "@com_github_stretchr_testify//require",
+    ],
 )

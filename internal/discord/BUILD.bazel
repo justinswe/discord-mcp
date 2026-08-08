@@ -1,0 +1,33 @@
+load("@rules_go//go:def.bzl", "go_library", "go_test")
+
+go_library(
+    name = "discord",
+    srcs = [
+        "client.go",
+        "search.go",
+        "split.go",
+    ],
+    importpath = "github.com/justinswe/discord-mcp/internal/discord",
+    visibility = ["//:__pkg__"],
+    deps = [
+        "@com_github_bwmarrin_discordgo//:discordgo",
+        "@com_github_justinswe_std//errors",
+    ],
+)
+
+go_test(
+    name = "discord_test",
+    srcs = [
+        "live_test.go",
+        "manual_test_main_test.go",
+        "split_test.go",
+    ],
+    embed = [":discord"],
+    deps = [
+        "@com_github_justinswe_std//app",
+        "@com_github_justinswe_std//errors",
+        "@com_github_spf13_cobra//:cobra",
+        "@com_github_stretchr_testify//assert",
+        "@com_github_stretchr_testify//require",
+    ],
+)

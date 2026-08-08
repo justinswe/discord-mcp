@@ -1,0 +1,133 @@
+# discord-mcp
+
+An [MCP](https://modelcontextprotocol.io) server that gives an agent Discord messaging,
+search, and retrieval through a small set of tools. REST only — it holds no Gateway
+connection, so it starts instantly and exits cleanly.
+
+## Tools
+
+| Tool | Purpose |
+| --- | --- |
+| `list_guilds` | Servers the bot belongs to — **not registered when `--guild-id` is set** |
+| `list_channels` | Readable channels and, with `include='all'`, active threads |
+| `read_messages` | Channel or thread history, newest first, paged with `before` |
+| `get_message` | One message with its reactions and reply target |
+| `search_messages` | Server-wide search by text, author, or channel |
+| `send_message` | Post a message or reply; splits past Discord's 2000-character limit |
+| `edit_message` | Rewrite a message the bot sent |
+| `delete_message` | Delete a message (annotated destructive) — **requires `--allow-delete-message`** |
+| `add_reaction` | React to a message |
+
+Read tools are annotated `readOnlyHint`, so clients can run them without prompting;
+`delete_message` is annotated destructive.
+
+Two tools are conditional, so the agent never sees a tool it cannot usefully call.
+`--guild-id` removes `list_guilds`: there is nothing left to discover, and the scope is
+enforced, so a `guild_id` passed to any other tool is ignored rather than obeyed.
+`delete_message` is withheld unless `--allow-delete-message` is set, because deletion
+cannot be undone.
+
+Every tool that names a channel accepts an ID, a name, or `#name`. Responses are
+trimmed to the fields an agent actually reads — pass `response_format: "detailed"` for
+author IDs, reply targets, reactions, edit times, and attachment URLs.
+
+## Use as a Go package
+
+The same tools are ordinary Go methods on a `Client`:
+
+```go
+client, err := discordmcp.New(discordmcp.Options{Token: token, GuildID: guildID})
+if err != nil {
+    return err
+}
+sent, err := client.SendMessage(ctx, discordmcp.SendMessageInput{
+    Channel: "#general",
+    Content: "The deploy finished.",
+})
+```
+
+`RegisterTools(server)` embeds the nine tools in a larger MCP server; naming tools —
+`RegisterTools(server, "read_messages", "search_messages")` — registers a subset.
+`Options.GuildID` and `Options.AllowDeleteMessage` mean the same thing as the flags
+below, `Options.Session` reuses an existing discordgo session instead of a token, and
+`Client.Guild(id)` derives a view pinned to one server (sharing the parent's session
+and channel cache) for hosts that serve many guilds from one process. Discord failures
+wrap `ErrUnauthorized`, `ErrForbidden`, or `ErrNotFound` for `errors.Is`.
+
+## Setup
+
+Create a bot in the [Discord developer portal](https://discord.com/developers/applications), then:
+
+1. Under **Bot → Privileged Gateway Intents**, enable **MESSAGE CONTENT**. Without it
+   Discord returns empty message content instead of an error, so reads and searches
+   come back blank. The server warns at startup when it is missing.
+2. Invite the bot with the **View Channels**, **Read Message History**, **Send Messages**,
+   and **Add Reactions** permissions. **Manage Messages** is only needed when running with
+   `--allow-delete-message`.
+
+Configuration is read from flags, each backed by an environment variable of the same
+name in upper snake case:
+
+| Flag | Environment variable | Required | Purpose |
+| --- | --- | --- | --- |
+| `--discord-bot-token` | `DISCORD_BOT_TOKEN` | yes | Bot token |
+| `--guild-id` | `GUILD_ID` | no | Restrict every tool to one server, drop `list_guilds`, and make `guild_id` unnecessary |
+| `--allow-delete-message` | `ALLOW_DELETE_MESSAGE` | no | Expose `delete_message`; off by default |
+| `--log-level` | `LOG_LEVEL` | no | `-1` debug through `5` fatal; logs go to stderr |
+
+A `.env` file in the working directory is loaded automatically.
+
+## Running
+
+```sh
+bazel build //cmd/discord-mcp
+```
+
+Register it with an MCP client over stdio:
+
+```json
+{
+  "mcpServers": {
+    "discord": {
+      "command": "/path/to/discord-mcp",
+      "args": ["--guild-id", "123456789012345678"],
+      "env": { "DISCORD_BOT_TOKEN": "..." }
+    }
+  }
+}
+```
+
+The published image runs the same way, with `-i` to keep stdin attached:
+
+```json
+{
+  "command": "docker",
+  "args": ["run", "-i", "--rm", "-e", "DISCORD_BOT_TOKEN", "justinswe/discord-mcp"]
+}
+```
+
+## Notes
+
+- **Search is a preview API.** Discord only opened guild message search to bots in
+  August 2025 and may change it without notice. The first search against a server
+  answers `202` while the index builds; the server retries once and then tells the
+  agent to try again shortly.
+- **Rate limits.** discordgo waits out per-route limits and retries `429`s. Permission
+  and authentication failures are never retried: 10,000 rejected requests in ten
+  minutes earns a 24-hour IP ban, and an agent looping on a `403` would get there.
+- **Mass mentions are withheld.** Sent messages permit user and role pings but never
+  `@everyone` or `@here`.
+
+## Development
+
+```sh
+bazel test //...
+bazel run //:gazelle          # after adding or moving files
+```
+
+Live tests run against real Discord and are skipped unless configured:
+
+```sh
+go test ./internal/discord \
+  --discord-bot-token=... --discord-guild-id=... --discord-channel-id=...
+```
