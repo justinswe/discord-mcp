@@ -6,17 +6,17 @@ connection, so it starts instantly and exits cleanly.
 
 ## Tools
 
-| Tool | Purpose |
-| --- | --- |
-| `list_guilds` | Servers the bot belongs to — **not registered when `--guild-id` is set** |
-| `list_channels` | Readable channels and, with `include='all'`, active threads |
-| `read_messages` | Channel or thread history, newest first, paged with `before` |
-| `get_message` | One message with its reactions and reply target |
-| `search_messages` | Server-wide search by text, author, or channel |
-| `send_message` | Post a message or reply; splits past Discord's 2000-character limit |
-| `edit_message` | Rewrite a message the bot sent |
-| `delete_message` | Delete a message (annotated destructive) — **requires `--allow-delete-message`** |
-| `add_reaction` | React to a message |
+| Tool              | Purpose                                                                          |
+| ----------------- | -------------------------------------------------------------------------------- |
+| `list_guilds`     | Servers the bot belongs to — **not registered when `--guild-id` is set**         |
+| `list_channels`   | Readable channels and, with `include='all'`, active threads                      |
+| `read_messages`   | Channel or thread history, newest first, paged with `before`                     |
+| `get_message`     | One message with its reactions and reply target                                  |
+| `search_messages` | Server-wide search by text, author, or channel                                   |
+| `send_message`    | Post a message or reply; splits past Discord's 2000-character limit              |
+| `edit_message`    | Rewrite a message the bot sent                                                   |
+| `delete_message`  | Delete a message (annotated destructive) — **requires `--allow-delete-message`** |
+| `add_reaction`    | React to a message                                                               |
 
 Read tools are annotated `readOnlyHint`, so clients can run them without prompting;
 `delete_message` is annotated destructive.
@@ -51,8 +51,12 @@ sent, err := client.SendMessage(ctx, discordmcp.SendMessageInput{
 `Options.GuildID` and `Options.AllowDeleteMessage` mean the same thing as the flags
 below, `Options.Session` reuses an existing discordgo session instead of a token, and
 `Client.Guild(id)` derives a view pinned to one server (sharing the parent's session
-and channel cache) for hosts that serve many guilds from one process. Discord failures
-wrap `ErrUnauthorized`, `ErrForbidden`, or `ErrNotFound` for `errors.Is`.
+and channel cache) for hosts that serve many guilds from one process, and
+`Client.Channel(id)` narrows a view further to one channel. Both pins are restrictions
+rather than defaults: the view ignores the corresponding field on every input and refuses
+a channel outside its guild even when addressed by raw ID, so a multi-tenant host does not
+have to trust the agent's arguments. Discord failures wrap `ErrUnauthorized`,
+`ErrForbidden`, or `ErrNotFound` for `errors.Is`.
 
 ## Setup
 
@@ -68,12 +72,12 @@ Create a bot in the [Discord developer portal](https://discord.com/developers/ap
 Configuration is read from flags, each backed by an environment variable of the same
 name in upper snake case:
 
-| Flag | Environment variable | Required | Purpose |
-| --- | --- | --- | --- |
-| `--discord-bot-token` | `DISCORD_BOT_TOKEN` | yes | Bot token |
-| `--guild-id` | `GUILD_ID` | no | Restrict every tool to one server, drop `list_guilds`, and make `guild_id` unnecessary |
-| `--allow-delete-message` | `ALLOW_DELETE_MESSAGE` | no | Expose `delete_message`; off by default |
-| `--log-level` | `LOG_LEVEL` | no | `-1` debug through `5` fatal; logs go to stderr |
+| Flag                     | Environment variable   | Required | Purpose                                                                                |
+| ------------------------ | ---------------------- | -------- | -------------------------------------------------------------------------------------- |
+| `--discord-bot-token`    | `DISCORD_BOT_TOKEN`    | yes      | Bot token                                                                              |
+| `--guild-id`             | `GUILD_ID`             | no       | Restrict every tool to one server, drop `list_guilds`, and make `guild_id` unnecessary |
+| `--allow-delete-message` | `ALLOW_DELETE_MESSAGE` | no       | Expose `delete_message`; off by default                                                |
+| `--log-level`            | `LOG_LEVEL`            | no       | `-1` debug through `5` fatal; logs go to stderr                                        |
 
 A `.env` file in the working directory is loaded automatically.
 
@@ -102,7 +106,14 @@ The published image runs the same way, with `-i` to keep stdin attached:
 ```json
 {
   "command": "docker",
-  "args": ["run", "-i", "--rm", "-e", "DISCORD_BOT_TOKEN", "justinswe/discord-mcp"]
+  "args": [
+    "run",
+    "-i",
+    "--rm",
+    "-e",
+    "DISCORD_BOT_TOKEN",
+    "justinswe/discord-mcp"
+  ]
 }
 ```
 
@@ -123,11 +134,4 @@ The published image runs the same way, with `-i` to keep stdin attached:
 ```sh
 bazel test //...
 bazel run //:gazelle          # after adding or moving files
-```
-
-Live tests run against real Discord and are skipped unless configured:
-
-```sh
-go test ./internal/discord \
-  --discord-bot-token=... --discord-guild-id=... --discord-channel-id=...
 ```

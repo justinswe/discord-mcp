@@ -445,13 +445,60 @@ func TestResolveChannelRefreshesBeforeFailing(t *testing.T) {
 
 func TestResolveChannelFallsBackToDirectFetch(t *testing.T) {
 	client := newFakeClient()
-	archived := &discordgo.Channel{ID: "300000000000000001", Name: "archived", Type: discordgo.ChannelTypeGuildPublicThread}
+	archived := &discordgo.Channel{ID: "300000000000000001", Name: "archived", GuildID: "g1", Type: discordgo.ChannelTypeGuildPublicThread}
 	client.lookupByID["300000000000000001"] = archived
 	c := newClient(client)
 
 	channel, err := c.resolveChannel(context.Background(), "g1", "300000000000000001")
 	require.NoError(t, err)
 	assert.Equal(t, "archived", channel.Name)
+}
+
+// TestResolveChannelRefusesAnotherGuildsChannel covers the isolation guarantee Guild()
+// documents: the by-ID fallback must not reach a channel the bot can see elsewhere.
+func TestResolveChannelRefusesAnotherGuildsChannel(t *testing.T) {
+	client := newFakeClient()
+	foreign := &discordgo.Channel{ID: "300000000000000002", Name: "staff-only", GuildID: "g2", Type: discordgo.ChannelTypeGuildText}
+	client.lookupByID["300000000000000002"] = foreign
+	c := newClient(client)
+
+	_, err := c.resolveChannel(context.Background(), "g1", "300000000000000002")
+	require.Error(t, err)
+	assert.NotContains(t, err.Error(), "staff-only", "a refusal never names another guild's channel")
+}
+
+// TestGuildViewRefusesForeignChannelIDsOnEveryMethod pins the guarantee at the API
+// surface an MCP agent actually reaches, for reads and writes alike.
+func TestGuildViewRefusesForeignChannelIDsOnEveryMethod(t *testing.T) {
+	ctx := context.Background()
+	foreign := &discordgo.Channel{ID: "300000000000000003", Name: "secrets", GuildID: "g2", Type: discordgo.ChannelTypeGuildText}
+	newScoped := func() *Client {
+		client := newFakeClient()
+		client.messages = []*discordgo.Message{message("1", "alice", "hello")}
+		client.lookupByID[foreign.ID] = foreign
+		return newClient(client).Guild("g1")
+	}
+
+	_, err := newScoped().ReadMessages(ctx, ReadMessagesInput{Channel: foreign.ID})
+	assert.Error(t, err, "read_messages cannot reach another guild by ID")
+
+	_, err = newScoped().GetMessage(ctx, GetMessageInput{Channel: foreign.ID, MessageID: "1"})
+	assert.Error(t, err, "get_message cannot reach another guild by ID")
+
+	_, err = newScoped().SendMessage(ctx, SendMessageInput{Channel: foreign.ID, Content: "leak"})
+	assert.Error(t, err, "send_message cannot reach another guild by ID")
+}
+
+// TestChannelViewIgnoresTheSuppliedChannel mirrors the guild-pin test: the scope is an
+// API guarantee, not an argument convention.
+func TestChannelViewIgnoresTheSuppliedChannel(t *testing.T) {
+	client := newFakeClient()
+	client.messages = []*discordgo.Message{message("1", "alice", "hello")}
+	pinned := newClient(client).Guild("g1").Channel("100000000000000001")
+
+	output, err := pinned.ReadMessages(context.Background(), ReadMessagesInput{Channel: "100000000000000002"})
+	require.NoError(t, err)
+	assert.Equal(t, "#general", output.Channel, "the pinned channel wins over the argument")
 }
 
 func TestListChannelsExcludesThreadsByDefault(t *testing.T) {

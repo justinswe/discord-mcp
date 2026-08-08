@@ -66,6 +66,7 @@ type Options struct {
 type Client struct {
 	client             discord.Client
 	guildID            string
+	channelID          string
 	allowDeleteMessage bool
 	retryDelay         time.Duration
 
@@ -112,6 +113,18 @@ func New(opts Options) (*Client, error) {
 func (c *Client) Guild(guildID string) *Client {
 	view := *c
 	view.guildID = strings.TrimSpace(guildID)
+	return &view
+}
+
+// Channel returns a view of the Client restricted to one channel.
+//
+// The view shares the parent's session and channel cache; only the scope differs. On the
+// view the channel field of every input is ignored, the same way Guild() ignores GuildID,
+// so a host can pin one interaction to the channel it arrived in rather than trusting the
+// agent to pass the right reference.
+func (c *Client) Channel(channelID string) *Client {
+	view := *c
+	view.channelID = strings.TrimSpace(channelID)
 	return &view
 }
 
@@ -163,6 +176,11 @@ func (c *Client) channelFor(ctx context.Context, guildID, reference string) (*di
 	resolvedGuild, err := c.resolveGuild(guildID)
 	if err != nil {
 		return nil, err
+	}
+	// A configured channel wins over the argument, for the same reason a configured guild
+	// does: it is a restriction, not a default.
+	if c.channelID != "" {
+		reference = c.channelID
 	}
 	return c.resolveChannel(ctx, resolvedGuild, reference)
 }
@@ -225,9 +243,12 @@ func (c *Client) resolveChannel(ctx context.Context, guildID, reference string) 
 	if !isSnowflake(wanted) {
 		return nil, err
 	}
-	// Archived threads and channels outside the guild listing are still readable by ID.
+	// Archived threads and channels outside the guild listing are still readable by ID,
+	// but only within the pinned guild: a bare ID fetch would otherwise reach any channel
+	// the bot can see anywhere, which would make Guild() a convention instead of a
+	// guarantee and leak another server's messages to whoever guessed the ID.
 	direct, directErr := c.client.Channel(ctx, wanted)
-	if directErr != nil {
+	if directErr != nil || direct.GuildID != guildID {
 		return nil, err
 	}
 	return direct, nil
