@@ -13,8 +13,9 @@ import (
 // RegisterTools adds the Client's Discord tools to an MCP server.
 //
 // With no names, every tool the configuration allows is registered: list_guilds is
-// withheld on a guild-scoped Client (there is nothing to discover) and delete_message
-// is withheld unless Options.AllowDeleteMessage is set. Naming tools registers exactly
+// withheld on a guild-scoped Client (there is nothing to discover), and deletion
+// tools are withheld unless their corresponding AllowDelete option is set.
+// Naming tools registers exactly
 // those, so an embedding server can expose a subset — and naming a tool the
 // configuration rules out, or one that does not exist, is an error rather than a
 // silent omission.
