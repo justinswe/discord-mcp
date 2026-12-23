@@ -17,6 +17,8 @@ connection, so it starts instantly and exits cleanly.
 | `delete_forum_post` | Delete an entire bot-authored post; requires `--allow-delete-forum-post`          |
 | `create_forum_tag` | Create a reusable tag definition, preserving existing definitions                |
 | `set_forum_post_tags` | Apply, replace, or remove existing tags on a bot-authored post                   |
+| `read_forum_post` | Post metadata and paginated messages, including attachment details                |
+| `rename_forum_post` | Change a bot-authored post's title                                              |
 | `read_messages`   | Channel or thread history, newest first, paged with `before`                     |
 | `get_message`     | One message with its reactions and reply target                                  |
 | `search_messages` | Server-wide search by text, author, or channel                                   |
@@ -92,6 +94,17 @@ an emoji); it requires **Manage Channels**. A forum supports at most 20 definiti
 Use `set_forum_post_tags` to replace a bot-authored post's tags, or pass `tags: []`
 to remove them. Tag creation preserves existing definitions and serializes changes
 within this client; Discord's whole-list update is not atomic with external edits.
+
+`create_forum_post` and `send_message` accept `attachment_paths` for local images
+and files readable by the MCP server account. Attachments require **Attach Files**.
+Each call supports up to ten files and 20 MiB total; Discord may impose a smaller
+per-file limit. Text is optional when attaching files. Split text uploads files only
+with the first message. Paths are local to the server; URLs are not downloaded.
+
+Use `read_forum_post` to fetch a post's metadata and messages together. Its detailed
+format includes attachment filenames, MIME types and URLs. Use `rename_forum_post`
+for titles and `edit_message` with the actual starter message ID for body text.
+Text edits preserve existing attachments.
 
 ## Setup
 

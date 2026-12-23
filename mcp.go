@@ -135,6 +135,20 @@ func (c *Client) toolRegistrations() []toolRegistration {
 				Annotations: readOnly("Search Discord messages"),
 			}, c.SearchMessages)
 		}},
+		{name: "read_forum_post", register: func(server *mcp.Server) {
+			addTool(server, &mcp.Tool{
+				Name:        "read_forum_post",
+				Description: "Fetch a forum post's current title, tags, status and message history together. Use detailed output for image/file attachment URLs and types.",
+				Annotations: readOnly("Read a forum post and messages"),
+			}, c.ReadForumPost)
+		}},
+		{name: "rename_forum_post", register: func(server *mcp.Server) {
+			addTool(server, &mcp.Tool{
+				Name:        "rename_forum_post",
+				Description: "Change a bot-authored post's title. Use edit_message with the starter message ID to update its body while preserving attachments.",
+				Annotations: writes("Rename a bot-authored forum post", false),
+			}, c.RenameForumPost)
+		}},
 		{name: "create_forum_tag", register: func(server *mcp.Server) {
 			addTool(server, &mcp.Tool{
 				Name:        "create_forum_tag",
@@ -161,7 +175,7 @@ func (c *Client) toolRegistrations() []toolRegistration {
 			addTool(server, &mcp.Tool{
 				Name: "send_message",
 				Description: "Post a message to a Discord channel or thread, optionally as a reply to an existing message. " +
-					"Text longer than Discord's 2000-character limit is split across consecutive messages automatically.",
+					"Text longer than Discord's 2000-character limit is split automatically. Optional attachment_paths upload local images/files with the first message.",
 				Annotations: writes("Send a Discord message", false),
 			}, c.SendMessage)
 		}},

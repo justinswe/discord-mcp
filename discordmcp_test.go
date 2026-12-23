@@ -103,7 +103,15 @@ func (f *fakeClient) SendMessage(_ context.Context, _, content, _ string) (*disc
 		return nil, errors.New("rate limited")
 	}
 	f.sentContents = append(f.sentContents, content)
-	return &discordgo.Message{ID: "m" + content[:1]}, nil
+	id := "m-attachment"
+	if content != "" {
+		id = "m" + content[:1]
+	}
+	return &discordgo.Message{ID: id}, nil
+}
+
+func (f *fakeClient) SendMessageWithFiles(ctx context.Context, channelID, content, replyTo string, _ []*discordgo.File) (*discordgo.Message, error) {
+	return f.SendMessage(ctx, channelID, content, replyTo)
 }
 
 func (f *fakeClient) EditMessage(_ context.Context, _, messageID, _ string) (*discordgo.Message, error) {
@@ -219,12 +227,13 @@ func TestRegisterExposesEveryTool(t *testing.T) {
 		"search_messages", "send_message", "edit_message", "delete_message", "add_reaction",
 		"list_forums", "get_forum", "list_forum_posts", "create_forum_post", "delete_forum_post",
 		"create_forum_tag", "set_forum_post_tags",
+		"read_forum_post", "rename_forum_post",
 	} {
 		assert.Contains(t, byName, want)
 	}
-	assert.Len(t, byName, 16, "keep the surface small enough to stay cheap in context")
+	assert.Len(t, byName, 18, "keep the surface small enough to stay cheap in context")
 
-	for _, name := range []string{"list_guilds", "list_channels", "read_messages", "get_message", "search_messages", "list_forums", "get_forum", "list_forum_posts"} {
+	for _, name := range []string{"list_guilds", "list_channels", "read_messages", "get_message", "search_messages", "list_forums", "get_forum", "list_forum_posts", "read_forum_post"} {
 		assert.True(t, byName[name].Annotations.ReadOnlyHint, "%s must be marked read-only", name)
 	}
 	require.NotNil(t, byName["delete_message"].Annotations.DestructiveHint)
@@ -252,7 +261,7 @@ func TestRegisterWithholdsToolsTheConfigurationRulesOut(t *testing.T) {
 			for _, name := range test.absent {
 				assert.NotContains(t, byName, name)
 			}
-			assert.Len(t, byName, 15-len(test.absent))
+			assert.Len(t, byName, 17-len(test.absent))
 			assert.Contains(t, byName, "list_channels", "the unconditional tools always register")
 		})
 	}
@@ -296,7 +305,7 @@ func TestToolSchemasMarkOnlyTrueRequirements(t *testing.T) {
 		}
 	}
 	assert.Equal(t, []string{"channel"}, required["read_messages"])
-	assert.ElementsMatch(t, []string{"channel", "content"}, required["send_message"])
+	assert.Equal(t, []string{"channel"}, required["send_message"])
 	assert.ElementsMatch(t, []string{"channel", "message_id", "emoji"}, required["add_reaction"])
 	assert.Empty(t, required["list_guilds"])
 	assert.Empty(t, required["search_messages"], "every search filter is optional on its own")

@@ -23,7 +23,17 @@ func (c restClient) CreateForumPost(ctx context.Context, channelID, title string
 		Message     *discordgo.MessageSend `json:"message"`
 	}{title, tags, message}
 	endpoint := discordgo.EndpointChannelThreads(channelID)
-	body, err := c.session.RequestWithBucketID(http.MethodPost, endpoint, payload, endpoint, discordgo.WithContext(ctx))
+	var body []byte
+	var err error
+	if len(message.Files) > 0 {
+		contentType, encoded, encodeErr := discordgo.MultipartBodyWithJSON(payload, message.Files)
+		if encodeErr != nil {
+			return nil, encodeErr
+		}
+		body, err = c.session.RequestRaw(http.MethodPost, endpoint, contentType, encoded, endpoint, 0, discordgo.WithContext(ctx))
+	} else {
+		body, err = c.session.RequestWithBucketID(http.MethodPost, endpoint, payload, endpoint, discordgo.WithContext(ctx))
+	}
 	if err != nil {
 		return nil, err
 	}

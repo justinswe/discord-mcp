@@ -12,11 +12,12 @@ import (
 
 // CreateForumPostInput publishes one titled post and its starter message.
 type CreateForumPostInput struct {
-	Channel string   `json:"channel" jsonschema:"Forum channel ID, name, or #name. Ignored when the client is pinned to a channel."`
-	GuildID string   `json:"guild_id,omitempty" jsonschema:"Discord server ID. Ignored when the client is scoped to one guild."`
-	Title   string   `json:"title" jsonschema:"Post title, 1-100 characters."`
-	Content string   `json:"content" jsonschema:"Starter message, up to 2000 characters. Discord Markdown is preserved. Use send_message for additional replies."`
-	Tags    []string `json:"tags,omitempty" jsonschema:"Up to five existing tag IDs or names from get_forum. Required when the forum requires a tag."`
+	Channel         string   `json:"channel" jsonschema:"Forum channel ID, name, or #name. Ignored when the client is pinned to a channel."`
+	GuildID         string   `json:"guild_id,omitempty" jsonschema:"Discord server ID. Ignored when the client is scoped to one guild."`
+	Title           string   `json:"title" jsonschema:"Post title, 1-100 characters."`
+	Content         string   `json:"content,omitempty" jsonschema:"Starter message, up to 2000 characters. Required unless attachments are provided. Discord Markdown is preserved."`
+	AttachmentPaths []string `json:"attachment_paths,omitempty" jsonschema:"Local image/file paths readable by the MCP server, at most ten files and 20 MiB total."`
+	Tags            []string `json:"tags,omitempty" jsonschema:"Up to five existing tag IDs or names from get_forum. Required when the forum requires a tag."`
 }
 
 // CreateForumPostOutput identifies the post and the actual returned starter message.
@@ -32,8 +33,8 @@ func (c *Client) CreateForumPost(ctx context.Context, input CreateForumPostInput
 	if title == "" || utf8.RuneCountInString(title) > 100 {
 		return CreateForumPostOutput{}, errors.New("title must be 1-100 characters")
 	}
-	if strings.TrimSpace(input.Content) == "" || utf8.RuneCountInString(input.Content) > MessageLimit {
-		return CreateForumPostOutput{}, errors.New("starter content must be 1-2000 characters; use send_message for additional replies after creating the post")
+	if (strings.TrimSpace(input.Content) == "" && len(input.AttachmentPaths) == 0) || utf8.RuneCountInString(input.Content) > MessageLimit {
+		return CreateForumPostOutput{}, errors.New("provide starter text up to 2000 characters or attachments; use send_message for additional replies")
 	}
 	forum, err := c.forumFor(ctx, input.GuildID, input.Channel)
 	if err != nil {
@@ -46,7 +47,11 @@ func (c *Client) CreateForumPost(ctx context.Context, input CreateForumPostInput
 	if len(tags) == 0 && forum.Flags&discordgo.ChannelFlagRequireTag != 0 {
 		return CreateForumPostOutput{}, errors.New("this forum requires a tag; select an existing tag from get_forum")
 	}
-	created, err := c.client.CreateForumPost(ctx, forum.ID, title, tags, &discordgo.MessageSend{Content: input.Content})
+	files, err := loadAttachments(input.AttachmentPaths)
+	if err != nil {
+		return CreateForumPostOutput{}, err
+	}
+	created, err := c.client.CreateForumPost(ctx, forum.ID, title, tags, &discordgo.MessageSend{Content: input.Content, Files: files})
 	if err != nil {
 		return CreateForumPostOutput{}, fail("create_forum_post", err)
 	}
@@ -161,4 +166,29 @@ func (c *Client) DeleteForumPost(ctx context.Context, input ForumPostInput) (Del
 	}
 	c.invalidateChannels(post.GuildID)
 	return DeleteForumPostOutput{PostID: post.ID, Deleted: true}, nil
+}
+
+type RenameForumPostInput struct {
+	Channel string `json:"channel" jsonschema:"Parent forum channel ID, name, or #name."`
+	GuildID string `json:"guild_id,omitempty" jsonschema:"Discord server ID. Ignored when the client is scoped to one guild."`
+	PostID  string `json:"post_id" jsonschema:"ID of a post created by this bot."`
+	Title   string `json:"title" jsonschema:"Replacement post title, 1-100 characters."`
+}
+
+// RenameForumPost changes the title; edit_message updates the starter body separately.
+func (c *Client) RenameForumPost(ctx context.Context, input RenameForumPostInput) (ForumPost, error) {
+	title := strings.TrimSpace(input.Title)
+	if title == "" || utf8.RuneCountInString(title) > 100 {
+		return ForumPost{}, errors.New("title must be 1-100 characters")
+	}
+	post, err := c.ownedPostFor(ctx, ForumPostInput{Channel: input.Channel, GuildID: input.GuildID, PostID: input.PostID})
+	if err != nil {
+		return ForumPost{}, err
+	}
+	updated, err := c.client.EditChannel(ctx, post.ID, &discordgo.ChannelEdit{Name: title})
+	if err != nil {
+		return ForumPost{}, fail("rename_forum_post", err)
+	}
+	c.invalidateChannels(post.GuildID)
+	return renderForumPost(updated), nil
 }

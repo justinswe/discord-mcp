@@ -30,6 +30,7 @@ type Client interface {
 	Messages(ctx context.Context, channelID string, limit int, before, after, around string) ([]*discordgo.Message, error)
 	Message(ctx context.Context, channelID, messageID string) (*discordgo.Message, error)
 	SendMessage(ctx context.Context, channelID, content, replyToID string) (*discordgo.Message, error)
+	SendMessageWithFiles(ctx context.Context, channelID, content, replyToID string, files []*discordgo.File) (*discordgo.Message, error)
 	EditMessage(ctx context.Context, channelID, messageID, content string) (*discordgo.Message, error)
 	DeleteMessage(ctx context.Context, channelID, messageID string) error
 	AddReaction(ctx context.Context, channelID, messageID, emoji string) error
@@ -142,7 +143,12 @@ func (c restClient) Message(ctx context.Context, channelID, messageID string) (*
 
 // SendMessage posts one message, optionally as a reply.
 func (c restClient) SendMessage(ctx context.Context, channelID, content, replyToID string) (*discordgo.Message, error) {
+	return c.SendMessageWithFiles(ctx, channelID, content, replyToID, nil)
+}
+
+func (c restClient) SendMessageWithFiles(ctx context.Context, channelID, content, replyToID string, files []*discordgo.File) (*discordgo.Message, error) {
 	send := &discordgo.MessageSend{Content: content, AllowedMentions: allowedMentions()}
+	send.Files = files
 	if replyToID != "" {
 		send.Reference = &discordgo.MessageReference{ChannelID: channelID, MessageID: replyToID}
 	}
