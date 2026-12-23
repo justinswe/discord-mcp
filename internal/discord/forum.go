@@ -33,3 +33,8 @@ func (c restClient) CreateForumPost(ctx context.Context, channelID, title string
 	}
 	return &result, nil
 }
+
+func (c restClient) DeleteChannel(ctx context.Context, channelID string) error {
+	_, err := c.session.ChannelDelete(channelID, discordgo.WithContext(ctx))
+	return err
+}

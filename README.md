@@ -14,6 +14,7 @@ connection, so it starts instantly and exits cleanly.
 | `get_forum`       | Current forum guidelines, available tags, and tag requirement                    |
 | `list_forum_posts` | Active posts or paginated archived posts within one forum                        |
 | `create_forum_post` | Publish a titled forum post with starter content and existing tags               |
+| `delete_forum_post` | Delete an entire bot-authored post; requires `--allow-delete-forum-post`          |
 | `read_messages`   | Channel or thread history, newest first, paged with `before`                     |
 | `get_message`     | One message with its reactions and reply target                                  |
 | `search_messages` | Server-wide search by text, author, or channel                                   |
@@ -78,6 +79,11 @@ characters), and any existing tag names or IDs. Markdown is preserved. The resul
 includes the post ID, starter message ID, and URL; use the post ID with
 `send_message` to continue the discussion. Posting requires **Send Messages**;
 replies require **Send Messages in Threads**. A post can have at most five tags.
+
+`delete_forum_post` deletes a bot-authored post and its replies, rather than one
+message. Enable it separately with `--allow-delete-forum-post` or
+`ALLOW_DELETE_FORUM_POST=true`. It verifies the parent forum and post owner first.
+Discord documents **Manage Threads** as required for whole-post deletion.
 
 ## Setup
 

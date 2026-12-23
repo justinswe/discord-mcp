@@ -19,9 +19,10 @@ func runServer(cmd *cobra.Command, cfg serverConfig) error {
 	}
 	ctx := cmd.Context()
 	client, err := discordmcp.New(discordmcp.Options{
-		Token:              cfg.discordBotToken,
-		GuildID:            cfg.guildID,
-		AllowDeleteMessage: cfg.allowDeleteMessage,
+		Token:                cfg.discordBotToken,
+		GuildID:              cfg.guildID,
+		AllowDeleteMessage:   cfg.allowDeleteMessage,
+		AllowDeleteForumPost: cfg.allowDeleteForumPost,
 	})
 	if err != nil {
 		return err

@@ -74,6 +74,8 @@ func (f *fakeClient) CreateForumPost(context.Context, string, string, []string, 
 	return &discord.ForumPostCreation{}, f.err
 }
 
+func (f *fakeClient) DeleteChannel(context.Context, string) error { return f.err }
+
 func (f *fakeClient) Channel(_ context.Context, channelID string) (*discordgo.Channel, error) {
 	if channel, ok := f.lookupByID[channelID]; ok {
 		return channel, nil
@@ -198,7 +200,9 @@ func toolsOf(t *testing.T, session *mcp.ClientSession) map[string]*mcp.Tool {
 }
 
 func TestRegisterExposesEveryTool(t *testing.T) {
-	byName := toolsOf(t, connect(t, newFakeClient(), "", true))
+	client := clientWith(newFakeClient(), "", true)
+	client.allowDeleteForumPost = true
+	byName := toolsOf(t, connectClient(t, client))
 
 	for name, tool := range byName {
 		assert.NotEmpty(t, tool.Description, "%s needs a description", name)
@@ -208,11 +212,11 @@ func TestRegisterExposesEveryTool(t *testing.T) {
 	for _, want := range []string{
 		"list_guilds", "list_channels", "read_messages", "get_message",
 		"search_messages", "send_message", "edit_message", "delete_message", "add_reaction",
-		"list_forums", "get_forum", "list_forum_posts", "create_forum_post",
+		"list_forums", "get_forum", "list_forum_posts", "create_forum_post", "delete_forum_post",
 	} {
 		assert.Contains(t, byName, want)
 	}
-	assert.Len(t, byName, 13, "keep the surface small enough to stay cheap in context")
+	assert.Len(t, byName, 14, "keep the surface small enough to stay cheap in context")
 
 	for _, name := range []string{"list_guilds", "list_channels", "read_messages", "get_message", "search_messages", "list_forums", "get_forum", "list_forum_posts"} {
 		assert.True(t, byName[name].Annotations.ReadOnlyHint, "%s must be marked read-only", name)

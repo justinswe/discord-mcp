@@ -103,3 +103,62 @@ func (c *Client) invalidateChannels(guildID string) {
 	delete(c.channels, guildID)
 	c.mu.Unlock()
 }
+
+// ForumPostInput identifies a post inside a forum container.
+type ForumPostInput struct {
+	Channel string `json:"channel" jsonschema:"Parent forum channel ID, name, or #name. Ignored when the client is pinned to a channel."`
+	GuildID string `json:"guild_id,omitempty" jsonschema:"Discord server ID. Ignored when the client is scoped to one guild."`
+	PostID  string `json:"post_id" jsonschema:"Forum post ID returned by create_forum_post or list_forum_posts."`
+}
+
+type DeleteForumPostOutput struct {
+	PostID  string `json:"post_id"`
+	Deleted bool   `json:"deleted"`
+}
+
+// postFor verifies that a post belongs to the selected forum and server.
+func (c *Client) postFor(ctx context.Context, input ForumPostInput) (*discordgo.Channel, error) {
+	if !isSnowflake(input.PostID) {
+		return nil, errors.New("post_id must be a Discord post ID from list_forum_posts or create_forum_post")
+	}
+	forum, err := c.forumFor(ctx, input.GuildID, input.Channel)
+	if err != nil {
+		return nil, err
+	}
+	post, err := c.client.Channel(ctx, input.PostID)
+	if err != nil {
+		return nil, fail("get_forum_post", err)
+	}
+	if post.Type != discordgo.ChannelTypeGuildPublicThread || post.ParentID != forum.ID || post.GuildID != forum.GuildID {
+		return nil, errors.New("post_id must identify a post inside the selected forum")
+	}
+	return post, nil
+}
+
+func (c *Client) ownedPostFor(ctx context.Context, input ForumPostInput) (*discordgo.Channel, error) {
+	post, err := c.postFor(ctx, input)
+	if err != nil {
+		return nil, err
+	}
+	self, err := c.client.Self(ctx)
+	if err != nil {
+		return nil, fail("verify_post_owner", err)
+	}
+	if post.OwnerID != self.ID {
+		return nil, errors.New("this operation is restricted to posts created by this bot")
+	}
+	return post, nil
+}
+
+// DeleteForumPost removes an entire bot-authored post. MCP registration is opt-in.
+func (c *Client) DeleteForumPost(ctx context.Context, input ForumPostInput) (DeleteForumPostOutput, error) {
+	post, err := c.ownedPostFor(ctx, input)
+	if err != nil {
+		return DeleteForumPostOutput{}, err
+	}
+	if err := c.client.DeleteChannel(ctx, post.ID); err != nil {
+		return DeleteForumPostOutput{}, fail("delete_forum_post", err)
+	}
+	c.invalidateChannels(post.GuildID)
+	return DeleteForumPostOutput{PostID: post.ID, Deleted: true}, nil
+}

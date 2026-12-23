@@ -52,6 +52,8 @@ type Options struct {
 	// AllowDeleteMessage exposes the delete_message tool. It gates MCP registration
 	// only; Client.DeleteMessage is always available in Go.
 	AllowDeleteMessage bool
+	// AllowDeleteForumPost exposes deletion of bot-authored forum posts in MCP.
+	AllowDeleteForumPost bool
 	// SearchRetryDelay is how long a search waits for a warming index.
 	// Zero uses a 2s default.
 	SearchRetryDelay time.Duration
@@ -64,11 +66,12 @@ type Options struct {
 // refreshed when a lookup misses, so renames heal on demand but the cache is never
 // evicted: a long-lived Client serving many guilds grows with the guilds it touches.
 type Client struct {
-	client             discord.Client
-	guildID            string
-	channelID          string
-	allowDeleteMessage bool
-	retryDelay         time.Duration
+	client               discord.Client
+	guildID              string
+	channelID            string
+	allowDeleteMessage   bool
+	allowDeleteForumPost bool
+	retryDelay           time.Duration
 
 	// mu is a pointer so Guild views share one cache with their parent.
 	mu       *sync.Mutex
@@ -95,12 +98,13 @@ func New(opts Options) (*Client, error) {
 		retryDelay = indexRetryDelay
 	}
 	return &Client{
-		client:             client,
-		guildID:            strings.TrimSpace(opts.GuildID),
-		allowDeleteMessage: opts.AllowDeleteMessage,
-		retryDelay:         retryDelay,
-		mu:                 &sync.Mutex{},
-		channels:           map[string][]*discordgo.Channel{},
+		client:               client,
+		guildID:              strings.TrimSpace(opts.GuildID),
+		allowDeleteMessage:   opts.AllowDeleteMessage,
+		allowDeleteForumPost: opts.AllowDeleteForumPost,
+		retryDelay:           retryDelay,
+		mu:                   &sync.Mutex{},
+		channels:             map[string][]*discordgo.Channel{},
 	}, nil
 }
 

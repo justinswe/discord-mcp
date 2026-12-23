@@ -63,6 +63,10 @@ func (c *Client) toolRegistrations() []toolRegistration {
 		// Deletion is irreversible, so an operator has to ask for the tool by name.
 		deleteWithheld = "delete_message is withheld unless AllowDeleteMessage is set"
 	}
+	deletePostWithheld := ""
+	if !c.allowDeleteForumPost {
+		deletePostWithheld = "delete_forum_post is withheld unless AllowDeleteForumPost is set"
+	}
 	return []toolRegistration{
 		{name: "list_guilds", withheld: guildsWithheld, register: func(server *mcp.Server) {
 			addTool(server, &mcp.Tool{
@@ -153,6 +157,14 @@ func (c *Client) toolRegistrations() []toolRegistration {
 				Description: "Rewrite the content of a message this bot previously sent. Messages from other users cannot be edited.",
 				Annotations: writes("Edit a Discord message", false),
 			}, c.EditMessage)
+		}},
+		{name: "delete_forum_post", withheld: deletePostWithheld, register: func(server *mcp.Server) {
+			addTool(server, &mcp.Tool{
+				Name: "delete_forum_post",
+				Description: "Permanently delete an entire forum post created by this bot, including its replies. " +
+					"Requires the parent forum and post ID; cannot delete a forum channel or another user's post.",
+				Annotations: writes("Delete a bot-authored forum post", true),
+			}, c.DeleteForumPost)
 		}},
 		{name: "delete_message", withheld: deleteWithheld, register: func(server *mcp.Server) {
 			addTool(server, &mcp.Tool{

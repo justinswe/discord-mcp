@@ -137,3 +137,43 @@ func TestCreateForumPostRequiresTagsWhenForumDoes(t *testing.T) {
 		assert.NotEqual(t, http.MethodPost, request.method)
 	}
 }
+
+func TestDeleteForumPostChecksOwnerAndChannelType(t *testing.T) {
+	for _, test := range []struct {
+		name    string
+		owner   string
+		postID  string
+		allowed bool
+	}{
+		{"own post", "bot", "200000000000000001", true},
+		{"another author", "other", "200000000000000001", false},
+		{"forum container", "bot", "100000000000000001", false},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			client, transport := newOfflineForumClient(t)
+			transport.responses["GET /api/v9/users/@me"] = offlineResponse{http.StatusOK, `{"id":"bot"}`}
+			transport.responses["GET /api/v9/channels/200000000000000001"] = offlineResponse{http.StatusOK,
+				`{"id":"200000000000000001","parent_id":"100000000000000001","guild_id":"g1","type":11,"owner_id":"` + test.owner + `"}`}
+			transport.responses["DELETE /api/v9/channels/200000000000000001"] = offlineResponse{http.StatusOK, `{"id":"200000000000000001"}`}
+			output, err := client.DeleteForumPost(context.Background(), ForumPostInput{Channel: "discussion", PostID: test.postID})
+			if test.allowed {
+				require.NoError(t, err)
+				assert.True(t, output.Deleted)
+			} else {
+				require.Error(t, err)
+				for _, request := range transport.requests {
+					assert.NotEqual(t, http.MethodDelete, request.method)
+				}
+			}
+		})
+	}
+}
+
+func TestDeleteForumPostToolIsOptIn(t *testing.T) {
+	client, _ := newOfflineForumClient(t)
+	assert.NotContains(t, toolsOf(t, connectClient(t, client)), "delete_forum_post")
+	client.allowDeleteForumPost = true
+	tool := toolsOf(t, connectClient(t, client))["delete_forum_post"]
+	require.NotNil(t, tool)
+	assert.True(t, *tool.Annotations.DestructiveHint)
+}
