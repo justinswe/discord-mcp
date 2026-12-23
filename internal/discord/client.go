@@ -5,6 +5,8 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
+	"net/url"
+	"strconv"
 
 	"github.com/bwmarrin/discordgo"
 	"github.com/justinswe/std/errors"
@@ -20,6 +22,7 @@ type Client interface {
 	Guilds(ctx context.Context) ([]*discordgo.UserGuild, error)
 	GuildChannels(ctx context.Context, guildID string) ([]*discordgo.Channel, error)
 	ActiveThreads(ctx context.Context, guildID string) ([]*discordgo.Channel, error)
+	ArchivedThreads(ctx context.Context, channelID, before string, limit int) (*discordgo.ThreadsList, error)
 	Channel(ctx context.Context, channelID string) (*discordgo.Channel, error)
 	Messages(ctx context.Context, channelID string, limit int, before, after, around string) ([]*discordgo.Message, error)
 	Message(ctx context.Context, channelID, messageID string) (*discordgo.Message, error)
@@ -98,6 +101,25 @@ func (c restClient) ActiveThreads(ctx context.Context, guildID string) ([]*disco
 		return nil, err
 	}
 	return threads.Threads, nil
+}
+
+// ArchivedThreads preserves fractional-second cursors, which the SDK's timestamp
+// formatter would otherwise truncate and potentially skip posts between pages.
+func (c restClient) ArchivedThreads(ctx context.Context, channelID, before string, limit int) (*discordgo.ThreadsList, error) {
+	endpoint := discordgo.EndpointChannelPublicArchivedThreads(channelID)
+	query := url.Values{"limit": {strconv.Itoa(limit)}}
+	if before != "" {
+		query.Set("before", before)
+	}
+	body, err := c.session.RequestWithBucketID(http.MethodGet, endpoint+"?"+query.Encode(), nil, endpoint, discordgo.WithContext(ctx))
+	if err != nil {
+		return nil, err
+	}
+	var result discordgo.ThreadsList
+	if err := json.Unmarshal(body, &result); err != nil {
+		return nil, errors.Wrap(err, "decode archived posts")
+	}
+	return &result, nil
 }
 
 // Channel reads one channel or thread by ID.

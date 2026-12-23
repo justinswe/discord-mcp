@@ -81,6 +81,30 @@ func (c *Client) toolRegistrations() []toolRegistration {
 				Annotations: readOnly("List Discord channels"),
 			}, c.ListChannels)
 		}},
+		{name: "list_forums", register: func(server *mcp.Server) {
+			addTool(server, &mcp.Tool{
+				Name:        "list_forums",
+				Description: "Find forum channels by name or name fragment, or list all forums. Returns IDs, guidelines, and available tags for publishing.",
+				Annotations: readOnly("Find Discord forums"),
+			}, c.ListForums)
+		}},
+		{name: "get_forum", register: func(server *mcp.Server) {
+			addTool(server, &mcp.Tool{
+				Name: "get_forum",
+				Description: "Inspect a forum's current guidelines, available tags, and whether a tag is required. " +
+					"Use this before publishing a post or selecting tags.",
+				Annotations: readOnly("Inspect a Discord forum"),
+			}, c.GetForum)
+		}},
+		{name: "list_forum_posts", register: func(server *mcp.Server) {
+			addTool(server, &mcp.Tool{
+				Name: "list_forum_posts",
+				Description: "List active or archived posts within one forum. " +
+					"Pass a returned post ID as channel to read_messages or send_message. " +
+					"Archived pages include next_before when another page is available.",
+				Annotations: readOnly("List Discord forum posts"),
+			}, c.ListForumPosts)
+		}},
 		{name: "read_messages", register: func(server *mcp.Server) {
 			addTool(server, &mcp.Tool{
 				Name: "read_messages",

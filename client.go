@@ -278,10 +278,17 @@ func (c *Client) lookupChannel(ctx context.Context, guildID, wanted string, refr
 			return channel, nil
 		}
 	}
+	var matched *discordgo.Channel
 	for _, channel := range channels {
 		if strings.EqualFold(channel.Name, wanted) {
-			return channel, nil
+			if matched != nil {
+				return nil, errors.New("this channel or post name is ambiguous; use its ID instead")
+			}
+			matched = channel
 		}
+	}
+	if matched != nil {
+		return matched, nil
 	}
 	if c.channelID != "" {
 		return nil, errors.New("the pinned channel was not found in this server; check its ID and the bot's access")

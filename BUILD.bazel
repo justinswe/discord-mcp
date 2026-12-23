@@ -12,6 +12,7 @@ go_library(
     name = "discord-mcp",
     srcs = [
         "client.go",
+        "forum.go",
         "list.go",
         "mcp.go",
         "read.go",
@@ -55,6 +56,7 @@ go_test(
     srcs = [
         "discordmcp_test.go",
         "example_test.go",
+        "forum_test.go",
         "message_http_test.go",
     ],
     embed = [":discord-mcp"],

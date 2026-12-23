@@ -10,6 +10,9 @@ connection, so it starts instantly and exits cleanly.
 | ----------------- | -------------------------------------------------------------------------------- |
 | `list_guilds`     | Servers the bot belongs to — **not registered when `--guild-id` is set**         |
 | `list_channels`   | Readable channels and, with `include='all'`, active threads                      |
+| `list_forums`     | Find forums by name or name fragment, including their available tags             |
+| `get_forum`       | Current forum guidelines, available tags, and tag requirement                    |
+| `list_forum_posts` | Active posts or paginated archived posts within one forum                        |
 | `read_messages`   | Channel or thread history, newest first, paged with `before`                     |
 | `get_message`     | One message with its reactions and reply target                                  |
 | `search_messages` | Server-wide search by text, author, or channel                                   |
@@ -46,7 +49,7 @@ sent, err := client.SendMessage(ctx, discordmcp.SendMessageInput{
 })
 ```
 
-`RegisterTools(server)` embeds the nine tools in a larger MCP server; naming tools —
+`RegisterTools(server)` embeds the tools in a larger MCP server; naming tools —
 `RegisterTools(server, "read_messages", "search_messages")` — registers a subset.
 `Options.GuildID` and `Options.AllowDeleteMessage` mean the same thing as the flags
 below, `Options.Session` reuses an existing discordgo session instead of a token, and
@@ -62,6 +65,12 @@ A channel-scoped client also restricts searches and channel listings to its pinn
 channel. A pinned thread is included in listings even without `include='all'`.
 Forum channels are containers for posts: read, send, edit, delete, and reaction
 operations must target a post's thread rather than its parent forum.
+
+Use `list_forums` to find forums by name, `get_forum` to inspect available tags, then
+`list_forum_posts` to discover post IDs for the existing message tools. The default
+listing returns active posts. Pass `state: "archived"` for archived posts and reuse
+the returned `next_before` timestamp to request another page. Active listings are
+unpaged; `limit` and `before` apply to archived posts.
 
 ## Setup
 
