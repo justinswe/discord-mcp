@@ -185,6 +185,19 @@ func (c *Client) channelFor(ctx context.Context, guildID, reference string) (*di
 	return c.resolveChannel(ctx, resolvedGuild, reference)
 }
 
+// messageChannelFor rejects forum containers before calling a message endpoint.
+// A forum's posts are threads; messages belong to those threads, not the forum.
+func (c *Client) messageChannelFor(ctx context.Context, guildID, reference string) (*discordgo.Channel, error) {
+	channel, err := c.channelFor(ctx, guildID, reference)
+	if err != nil {
+		return nil, err
+	}
+	if channel.Type == discordgo.ChannelTypeGuildForum {
+		return nil, errors.New("this channel is a forum, not a message thread; choose a forum post's thread ID to read or change its messages. Sending a new forum post requires a title and starter message.")
+	}
+	return channel, nil
+}
+
 // resolveGuild picks the guild to act on.
 //
 // A configured guild wins over the argument: it is a restriction, not a default, and
@@ -269,6 +282,9 @@ func (c *Client) lookupChannel(ctx context.Context, guildID, wanted string, refr
 		if strings.EqualFold(channel.Name, wanted) {
 			return channel, nil
 		}
+	}
+	if c.channelID != "" {
+		return nil, errors.New("the pinned channel was not found in this server; check its ID and the bot's access")
 	}
 	return nil, errors.Errorf("channel %q not found. Available: %s", wanted, channelNames(channels))
 }

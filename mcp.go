@@ -159,12 +159,10 @@ func addTool[In, Out any](server *mcp.Server, tool *mcp.Tool, handle func(contex
 
 // readOnly annotates a tool that never modifies Discord.
 func readOnly(title string) *mcp.ToolAnnotations {
-	return &mcp.ToolAnnotations{Title: title, ReadOnlyHint: true, OpenWorldHint: boolPtr(true)}
+	return &mcp.ToolAnnotations{Title: title, ReadOnlyHint: true, OpenWorldHint: new(true)}
 }
 
 // writes annotates a tool that changes Discord, marking whether it is destructive.
 func writes(title string, destructive bool) *mcp.ToolAnnotations {
-	return &mcp.ToolAnnotations{Title: title, DestructiveHint: &destructive, OpenWorldHint: boolPtr(true)}
+	return &mcp.ToolAnnotations{Title: title, DestructiveHint: &destructive, OpenWorldHint: new(true)}
 }
-
-func boolPtr(value bool) *bool { return &value }

@@ -25,7 +25,7 @@ type ListGuildsOutput struct {
 // ListChannelsInput selects the guild to list and whether threads are included.
 type ListChannelsInput struct {
 	GuildID string `json:"guild_id,omitempty" jsonschema:"Discord server ID. Ignored when the client is scoped to one guild; otherwise call list_guilds to discover IDs."`
-	Include string `json:"include,omitempty" jsonschema:"Which channels to return: 'text' (default, channels only) or 'all' to include active threads."`
+	Include string `json:"include,omitempty" jsonschema:"Which channels to return: 'text' (default, channels only) or 'all' to include active threads. A channel-scoped client returns only its pinned channel, including a pinned thread."`
 }
 
 // Channel is one text-bearing channel or thread.
@@ -71,6 +71,14 @@ func (c *Client) ListChannels(ctx context.Context, input ListChannelsInput) (Lis
 	includeThreads := input.Include == "all"
 	output := ListChannelsOutput{Guild: guildID}
 	categories := categoryNames(channels)
+	if c.channelID != "" {
+		channel, err := c.channelFor(ctx, guildID, "")
+		if err != nil {
+			return ListChannelsOutput{}, err
+		}
+		channels = []*discordgo.Channel{channel}
+		includeThreads = true
+	}
 	for _, channel := range channels {
 		if !readableChannel(channel) {
 			continue

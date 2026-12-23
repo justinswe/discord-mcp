@@ -55,6 +55,7 @@ go_test(
     srcs = [
         "discordmcp_test.go",
         "example_test.go",
+        "message_http_test.go",
     ],
     embed = [":discord-mcp"],
     deps = [

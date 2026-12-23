@@ -50,7 +50,7 @@ func (c *Client) ReadMessages(ctx context.Context, input ReadMessagesInput) (Rea
 	if err := rejectMultipleCursors(input); err != nil {
 		return ReadMessagesOutput{}, err
 	}
-	channel, err := c.channelFor(ctx, input.GuildID, input.Channel)
+	channel, err := c.messageChannelFor(ctx, input.GuildID, input.Channel)
 	if err != nil {
 		return ReadMessagesOutput{}, err
 	}
@@ -73,7 +73,7 @@ func (c *Client) GetMessage(ctx context.Context, input GetMessageInput) (GetMess
 	if input.MessageID == "" {
 		return GetMessageOutput{}, errors.New("message_id is required. Find one by reading or searching the channel first.")
 	}
-	channel, err := c.channelFor(ctx, input.GuildID, input.Channel)
+	channel, err := c.messageChannelFor(ctx, input.GuildID, input.Channel)
 	if err != nil {
 		return GetMessageOutput{}, err
 	}

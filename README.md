@@ -58,6 +58,11 @@ a channel outside its guild even when addressed by raw ID, so a multi-tenant hos
 have to trust the agent's arguments. Discord failures wrap `ErrUnauthorized`,
 `ErrForbidden`, or `ErrNotFound` for `errors.Is`.
 
+A channel-scoped client also restricts searches and channel listings to its pinned
+channel. A pinned thread is included in listings even without `include='all'`.
+Forum channels are containers for posts: read, send, edit, delete, and reaction
+operations must target a post's thread rather than its parent forum.
+
 ## Setup
 
 Create a bot in the [Discord developer portal](https://discord.com/developers/applications), then:

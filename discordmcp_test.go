@@ -396,7 +396,7 @@ func TestReadMessagesConciseOmitsProvenance(t *testing.T) {
 
 func TestReadMessagesPagingNote(t *testing.T) {
 	client := newFakeClient()
-	for index := 0; index < 3; index++ {
+	for index := range 3 {
 		client.messages = append(client.messages, message(string(rune('a'+index)), "ada", "hi"))
 	}
 	c := newClient(client)
@@ -499,6 +499,71 @@ func TestChannelViewIgnoresTheSuppliedChannel(t *testing.T) {
 	output, err := pinned.ReadMessages(context.Background(), ReadMessagesInput{Channel: "100000000000000002"})
 	require.NoError(t, err)
 	assert.Equal(t, "#general", output.Channel, "the pinned channel wins over the argument")
+}
+
+func TestChannelViewListsOnlyItsPinnedChannel(t *testing.T) {
+	for _, include := range []string{"", "all"} {
+		t.Run(include, func(t *testing.T) {
+			client := newFakeClient()
+			pinned := newClient(client).Channel("100000000000000001")
+
+			output, err := pinned.ListChannels(context.Background(), ListChannelsInput{GuildID: "g2", Include: include})
+
+			require.NoError(t, err)
+			assert.Equal(t, "g1", output.Guild)
+			require.Len(t, output.Channels, 1)
+			assert.Equal(t, "100000000000000001", output.Channels[0].ID)
+			assert.Equal(t, "Text Channels", output.Channels[0].Category)
+			assert.Empty(t, output.Note)
+		})
+	}
+}
+
+func TestChannelViewListsAPinnedThreadWithoutIncludeAll(t *testing.T) {
+	for _, archived := range []bool{false, true} {
+		t.Run(map[bool]string{false: "active", true: "archived"}[archived], func(t *testing.T) {
+			client := newFakeClient()
+			thread := client.threads[0]
+			thread.GuildID = "g1"
+			if archived {
+				client.threads = nil
+				client.lookupByID[thread.ID] = thread
+			}
+			pinned := newClient(client).Channel(thread.ID)
+
+			output, err := pinned.ListChannels(context.Background(), ListChannelsInput{})
+
+			require.NoError(t, err)
+			require.Len(t, output.Channels, 1)
+			assert.Equal(t, thread.ID, output.Channels[0].ID)
+			assert.Equal(t, "thread", output.Channels[0].Type)
+			assert.Empty(t, output.Note)
+		})
+	}
+}
+
+func TestChannelViewRefusesAnUnavailableOrForeignPin(t *testing.T) {
+	for _, foreign := range []bool{false, true} {
+		t.Run(map[bool]string{false: "unavailable", true: "foreign"}[foreign], func(t *testing.T) {
+			client := newFakeClient()
+			const channelID = "300000000000000009"
+			if foreign {
+				client.lookupByID[channelID] = &discordgo.Channel{ID: channelID, GuildID: "g2", Name: "other-channel"}
+			}
+			pinned := newClient(client).Channel(channelID)
+
+			_, listErr := pinned.ListChannels(context.Background(), ListChannelsInput{})
+			_, searchErr := pinned.SearchMessages(context.Background(), SearchMessagesInput{Query: "hello"})
+
+			for _, err := range []error{listErr, searchErr} {
+				require.Error(t, err)
+				assert.Contains(t, err.Error(), "pinned channel")
+				assert.NotContains(t, err.Error(), "#general")
+				assert.NotContains(t, err.Error(), "other-channel")
+			}
+			assert.Zero(t, client.searchCalls)
+		})
+	}
 }
 
 func TestListChannelsExcludesThreadsByDefault(t *testing.T) {

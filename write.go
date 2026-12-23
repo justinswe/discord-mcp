@@ -73,7 +73,7 @@ func (c *Client) SendMessage(ctx context.Context, input SendMessageInput) (SendM
 	if strings.TrimSpace(input.Content) == "" {
 		return SendMessageOutput{}, errors.New("content is required and cannot be blank.")
 	}
-	channel, err := c.channelFor(ctx, input.GuildID, input.Channel)
+	channel, err := c.messageChannelFor(ctx, input.GuildID, input.Channel)
 	if err != nil {
 		return SendMessageOutput{}, err
 	}
@@ -121,7 +121,7 @@ func (c *Client) EditMessage(ctx context.Context, input EditMessageInput) (EditM
 		return EditMessageOutput{}, errors.Errorf("content is limited to %d characters when editing; Discord cannot split an edit.",
 			discord.MessageLimit)
 	}
-	channel, err := c.channelFor(ctx, input.GuildID, input.Channel)
+	channel, err := c.messageChannelFor(ctx, input.GuildID, input.Channel)
 	if err != nil {
 		return EditMessageOutput{}, err
 	}
@@ -138,7 +138,7 @@ func (c *Client) DeleteMessage(ctx context.Context, input DeleteMessageInput) (D
 	if input.MessageID == "" {
 		return DeleteMessageOutput{}, errors.New("message_id is required.")
 	}
-	channel, err := c.channelFor(ctx, input.GuildID, input.Channel)
+	channel, err := c.messageChannelFor(ctx, input.GuildID, input.Channel)
 	if err != nil {
 		return DeleteMessageOutput{}, err
 	}
@@ -156,7 +156,7 @@ func (c *Client) AddReaction(ctx context.Context, input AddReactionInput) (AddRe
 	if input.Emoji == "" {
 		return AddReactionOutput{}, errors.New(`emoji is required. Example: {"channel": "#general", "message_id": "123", "emoji": "👍"}`)
 	}
-	channel, err := c.channelFor(ctx, input.GuildID, input.Channel)
+	channel, err := c.messageChannelFor(ctx, input.GuildID, input.Channel)
 	if err != nil {
 		return AddReactionOutput{}, err
 	}
