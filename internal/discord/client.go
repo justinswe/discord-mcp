@@ -23,6 +23,7 @@ type Client interface {
 	GuildChannels(ctx context.Context, guildID string) ([]*discordgo.Channel, error)
 	ActiveThreads(ctx context.Context, guildID string) ([]*discordgo.Channel, error)
 	ArchivedThreads(ctx context.Context, channelID, before string, limit int) (*discordgo.ThreadsList, error)
+	CreateForumPost(ctx context.Context, channelID, title string, tags []string, message *discordgo.MessageSend) (*ForumPostCreation, error)
 	Channel(ctx context.Context, channelID string) (*discordgo.Channel, error)
 	Messages(ctx context.Context, channelID string, limit int, before, after, around string) ([]*discordgo.Message, error)
 	Message(ctx context.Context, channelID, messageID string) (*discordgo.Message, error)

@@ -4,6 +4,7 @@ go_library(
     name = "discord",
     srcs = [
         "client.go",
+        "forum.go",
         "search.go",
         "split.go",
     ],

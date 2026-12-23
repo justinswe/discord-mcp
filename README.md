@@ -13,6 +13,7 @@ connection, so it starts instantly and exits cleanly.
 | `list_forums`     | Find forums by name or name fragment, including their available tags             |
 | `get_forum`       | Current forum guidelines, available tags, and tag requirement                    |
 | `list_forum_posts` | Active posts or paginated archived posts within one forum                        |
+| `create_forum_post` | Publish a titled forum post with starter content and existing tags               |
 | `read_messages`   | Channel or thread history, newest first, paged with `before`                     |
 | `get_message`     | One message with its reactions and reply target                                  |
 | `search_messages` | Server-wide search by text, author, or channel                                   |
@@ -71,6 +72,12 @@ Use `list_forums` to find forums by name, `get_forum` to inspect available tags,
 listing returns active posts. Pass `state: "archived"` for archived posts and reuse
 the returned `next_before` timestamp to request another page. Active listings are
 unpaged; `limit` and `before` apply to archived posts.
+
+Publish with `create_forum_post`, supplying a title, starter text (up to 2000
+characters), and any existing tag names or IDs. Markdown is preserved. The result
+includes the post ID, starter message ID, and URL; use the post ID with
+`send_message` to continue the discussion. Posting requires **Send Messages**;
+replies require **Send Messages in Threads**. A post can have at most five tags.
 
 ## Setup
 

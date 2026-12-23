@@ -131,6 +131,14 @@ func (c *Client) toolRegistrations() []toolRegistration {
 				Annotations: readOnly("Search Discord messages"),
 			}, c.SearchMessages)
 		}},
+		{name: "create_forum_post", register: func(server *mcp.Server) {
+			addTool(server, &mcp.Tool{
+				Name: "create_forum_post",
+				Description: "Publish a titled forum post with a starter message and optional existing tags. " +
+					"Find the forum and tags with list_forums/get_forum. Use the returned post_id as channel for replies and reads.",
+				Annotations: writes("Publish a Discord forum post", false),
+			}, c.CreateForumPost)
+		}},
 		{name: "send_message", register: func(server *mcp.Server) {
 			addTool(server, &mcp.Tool{
 				Name: "send_message",

@@ -102,3 +102,38 @@ func TestResolveChannelRejectsAmbiguousPostNames(t *testing.T) {
 	_, err := newClient(client).resolveChannel(context.Background(), "g1", "standup")
 	assert.ErrorContains(t, err, "ambiguous")
 }
+
+func TestCreateForumPostPublishesTagsAndReturnsStarterID(t *testing.T) {
+	client, transport := newOfflineForumClient(t)
+	transport.responses["POST /api/v9/channels/100000000000000001/threads"] = offlineResponse{http.StatusCreated,
+		`{"id":"200000000000000001","parent_id":"100000000000000001","guild_id":"g1","type":11,"message":{"id":"m2"}}`}
+	const content = "**bold** *italic* [link](https://example.com)"
+	output, err := client.CreateForumPost(context.Background(), CreateForumPostInput{
+		Channel: "discussion", Title: "An update", Content: content, Tags: []string{"News"},
+	})
+	require.NoError(t, err)
+	assert.Equal(t, "200000000000000001", output.PostID)
+	assert.Equal(t, "m2", output.MessageID)
+	request := transport.requests[len(transport.requests)-1]
+	var payload struct {
+		Name        string                `json:"name"`
+		AppliedTags []string              `json:"applied_tags"`
+		Message     discordgo.MessageSend `json:"message"`
+	}
+	require.NoError(t, json.Unmarshal(request.body, &payload))
+	assert.Equal(t, "An update", payload.Name)
+	assert.Equal(t, []string{"tag1"}, payload.AppliedTags)
+	assert.Equal(t, content, payload.Message.Content)
+	assert.NotContains(t, payload.Message.AllowedMentions.Parse, discordgo.AllowedMentionTypeEveryone)
+}
+
+func TestCreateForumPostRequiresTagsWhenForumDoes(t *testing.T) {
+	client, transport := newOfflineForumClient(t)
+	_, err := client.CreateForumPost(context.Background(), CreateForumPostInput{
+		Channel: "discussion", Title: "An update", Content: "hello",
+	})
+	assert.ErrorContains(t, err, "requires a tag")
+	for _, request := range transport.requests {
+		assert.NotEqual(t, http.MethodPost, request.method)
+	}
+}

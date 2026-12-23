@@ -70,6 +70,10 @@ func (f *fakeClient) ArchivedThreads(context.Context, string, string, int) (*dis
 	return &discordgo.ThreadsList{}, f.err
 }
 
+func (f *fakeClient) CreateForumPost(context.Context, string, string, []string, *discordgo.MessageSend) (*discord.ForumPostCreation, error) {
+	return &discord.ForumPostCreation{}, f.err
+}
+
 func (f *fakeClient) Channel(_ context.Context, channelID string) (*discordgo.Channel, error) {
 	if channel, ok := f.lookupByID[channelID]; ok {
 		return channel, nil
@@ -204,11 +208,11 @@ func TestRegisterExposesEveryTool(t *testing.T) {
 	for _, want := range []string{
 		"list_guilds", "list_channels", "read_messages", "get_message",
 		"search_messages", "send_message", "edit_message", "delete_message", "add_reaction",
-		"list_forums", "get_forum", "list_forum_posts",
+		"list_forums", "get_forum", "list_forum_posts", "create_forum_post",
 	} {
 		assert.Contains(t, byName, want)
 	}
-	assert.Len(t, byName, 12, "keep the surface small enough to stay cheap in context")
+	assert.Len(t, byName, 13, "keep the surface small enough to stay cheap in context")
 
 	for _, name := range []string{"list_guilds", "list_channels", "read_messages", "get_message", "search_messages", "list_forums", "get_forum", "list_forum_posts"} {
 		assert.True(t, byName[name].Annotations.ReadOnlyHint, "%s must be marked read-only", name)
@@ -238,7 +242,7 @@ func TestRegisterWithholdsToolsTheConfigurationRulesOut(t *testing.T) {
 			for _, name := range test.absent {
 				assert.NotContains(t, byName, name)
 			}
-			assert.Len(t, byName, 12-len(test.absent))
+			assert.Len(t, byName, 13-len(test.absent))
 			assert.Contains(t, byName, "list_channels", "the unconditional tools always register")
 		})
 	}

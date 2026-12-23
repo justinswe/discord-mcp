@@ -15,6 +15,7 @@ go_library(
         "forum.go",
         "list.go",
         "mcp.go",
+        "post_write.go",
         "read.go",
         "render.go",
         "search.go",
