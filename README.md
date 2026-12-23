@@ -15,6 +15,8 @@ connection, so it starts instantly and exits cleanly.
 | `list_forum_posts` | Active posts or paginated archived posts within one forum                        |
 | `create_forum_post` | Publish a titled forum post with starter content and existing tags               |
 | `delete_forum_post` | Delete an entire bot-authored post; requires `--allow-delete-forum-post`          |
+| `create_forum_tag` | Create a reusable tag definition, preserving existing definitions                |
+| `set_forum_post_tags` | Apply, replace, or remove existing tags on a bot-authored post                   |
 | `read_messages`   | Channel or thread history, newest first, paged with `before`                     |
 | `get_message`     | One message with its reactions and reply target                                  |
 | `search_messages` | Server-wide search by text, author, or channel                                   |
@@ -84,6 +86,12 @@ replies require **Send Messages in Threads**. A post can have at most five tags.
 message. Enable it separately with `--allow-delete-forum-post` or
 `ALLOW_DELETE_FORUM_POST=true`. It verifies the parent forum and post owner first.
 Discord documents **Manage Threads** as required for whole-post deletion.
+
+Use `create_forum_tag` to define a new tag (up to 20 characters, optionally with
+an emoji); it requires **Manage Channels**. A forum supports at most 20 definitions.
+Use `set_forum_post_tags` to replace a bot-authored post's tags, or pass `tags: []`
+to remove them. Tag creation preserves existing definitions and serializes changes
+within this client; Discord's whole-list update is not atomic with external edits.
 
 ## Setup
 

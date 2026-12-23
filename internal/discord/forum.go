@@ -38,3 +38,7 @@ func (c restClient) DeleteChannel(ctx context.Context, channelID string) error {
 	_, err := c.session.ChannelDelete(channelID, discordgo.WithContext(ctx))
 	return err
 }
+
+func (c restClient) EditChannel(ctx context.Context, channelID string, edit *discordgo.ChannelEdit) (*discordgo.Channel, error) {
+	return c.session.ChannelEditComplex(channelID, edit, discordgo.WithContext(ctx))
+}

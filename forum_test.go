@@ -177,3 +177,35 @@ func TestDeleteForumPostToolIsOptIn(t *testing.T) {
 	require.NotNil(t, tool)
 	assert.True(t, *tool.Annotations.DestructiveHint)
 }
+
+func TestCreateForumTagPreservesExistingDefinitions(t *testing.T) {
+	client, transport := newOfflineForumClient(t)
+	transport.responses["PATCH /api/v9/channels/100000000000000001"] = offlineResponse{http.StatusOK,
+		`{"id":"100000000000000001","available_tags":[{"id":"tag1","name":"News"},{"id":"tag2","name":"Progress"}]}`}
+	output, err := client.CreateForumTag(context.Background(), CreateForumTagInput{Channel: "discussion", Name: "Progress"})
+	require.NoError(t, err)
+	assert.Equal(t, "tag2", output.Tag.ID)
+	var payload struct {
+		Tags []discordgo.ForumTag `json:"available_tags"`
+	}
+	require.NoError(t, json.Unmarshal(transport.requests[len(transport.requests)-1].body, &payload))
+	require.Len(t, payload.Tags, 2)
+	assert.Equal(t, "tag1", payload.Tags[0].ID)
+	assert.Equal(t, "Progress", payload.Tags[1].Name)
+}
+
+func TestSetForumPostTagsSendsAnExplicitEmptyList(t *testing.T) {
+	client, transport := newOfflineForumClient(t)
+	transport.responses["GET /api/v9/users/@me"] = offlineResponse{http.StatusOK, `{"id":"bot"}`}
+	transport.responses["GET /api/v9/channels/200000000000000001"] = offlineResponse{http.StatusOK,
+		`{"id":"200000000000000001","parent_id":"100000000000000001","guild_id":"g1","type":11,"owner_id":"bot"}`}
+	transport.responses["PATCH /api/v9/channels/200000000000000001"] = offlineResponse{http.StatusOK,
+		`{"id":"200000000000000001","parent_id":"100000000000000001","guild_id":"g1","type":11,"applied_tags":[]}`}
+	_, err := client.SetForumPostTags(context.Background(), SetForumPostTagsInput{
+		Channel: "discussion", PostID: "200000000000000001", Tags: []string{},
+	})
+	require.NoError(t, err)
+	var payload map[string]json.RawMessage
+	require.NoError(t, json.Unmarshal(transport.requests[len(transport.requests)-1].body, &payload))
+	assert.JSONEq(t, `[]`, string(payload["applied_tags"]))
+}

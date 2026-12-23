@@ -135,6 +135,20 @@ func (c *Client) toolRegistrations() []toolRegistration {
 				Annotations: readOnly("Search Discord messages"),
 			}, c.SearchMessages)
 		}},
+		{name: "create_forum_tag", register: func(server *mcp.Server) {
+			addTool(server, &mcp.Tool{
+				Name:        "create_forum_tag",
+				Description: "Create a reusable forum tag definition while preserving existing tags. Requires Manage Channels; use set_forum_post_tags to apply tags to a post.",
+				Annotations: writes("Create a forum tag definition", false),
+			}, c.CreateForumTag)
+		}},
+		{name: "set_forum_post_tags", register: func(server *mcp.Server) {
+			addTool(server, &mcp.Tool{
+				Name:        "set_forum_post_tags",
+				Description: "Replace the tags on a bot-authored forum post using existing tag IDs or names. Pass an empty tags list to remove tags.",
+				Annotations: writes("Update a forum post's tags", false),
+			}, c.SetForumPostTags)
+		}},
 		{name: "create_forum_post", register: func(server *mcp.Server) {
 			addTool(server, &mcp.Tool{
 				Name: "create_forum_post",

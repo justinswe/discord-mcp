@@ -75,6 +75,7 @@ type Client struct {
 
 	// mu is a pointer so Guild views share one cache with their parent.
 	mu       *sync.Mutex
+	tagMu    *sync.Mutex
 	channels map[string][]*discordgo.Channel
 }
 
@@ -104,6 +105,7 @@ func New(opts Options) (*Client, error) {
 		allowDeleteForumPost: opts.AllowDeleteForumPost,
 		retryDelay:           retryDelay,
 		mu:                   &sync.Mutex{},
+		tagMu:                &sync.Mutex{},
 		channels:             map[string][]*discordgo.Channel{},
 	}, nil
 }

@@ -19,6 +19,7 @@ go_library(
         "read.go",
         "render.go",
         "search.go",
+        "tags.go",
         "write.go",
     ],
     importpath = "github.com/justinswe/discord-mcp",

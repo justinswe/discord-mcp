@@ -43,6 +43,9 @@ func (c *Client) CreateForumPost(ctx context.Context, input CreateForumPostInput
 	if err != nil {
 		return CreateForumPostOutput{}, err
 	}
+	if len(tags) == 0 && forum.Flags&discordgo.ChannelFlagRequireTag != 0 {
+		return CreateForumPostOutput{}, errors.New("this forum requires a tag; select an existing tag from get_forum")
+	}
 	created, err := c.client.CreateForumPost(ctx, forum.ID, title, tags, &discordgo.MessageSend{Content: input.Content})
 	if err != nil {
 		return CreateForumPostOutput{}, fail("create_forum_post", err)
@@ -91,9 +94,6 @@ func resolvePostTags(forum *discordgo.Channel, references []string) ([]string, e
 		if !duplicate {
 			resolved = append(resolved, id)
 		}
-	}
-	if len(resolved) == 0 && forum.Flags&discordgo.ChannelFlagRequireTag != 0 {
-		return nil, errors.New("this forum requires a tag; select an existing tag from get_forum")
 	}
 	return resolved, nil
 }
