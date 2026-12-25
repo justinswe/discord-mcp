@@ -52,6 +52,8 @@ type Options struct {
 	// AllowDeleteMessage exposes the delete_message tool. It gates MCP registration
 	// only; Client.DeleteMessage is always available in Go.
 	AllowDeleteMessage bool
+	// AllowDeleteForumPost exposes deletion of bot-authored forum posts in MCP.
+	AllowDeleteForumPost bool
 	// SearchRetryDelay is how long a search waits for a warming index.
 	// Zero uses a 2s default.
 	SearchRetryDelay time.Duration
@@ -64,14 +66,16 @@ type Options struct {
 // refreshed when a lookup misses, so renames heal on demand but the cache is never
 // evicted: a long-lived Client serving many guilds grows with the guilds it touches.
 type Client struct {
-	client             discord.Client
-	guildID            string
-	channelID          string
-	allowDeleteMessage bool
-	retryDelay         time.Duration
+	client               discord.Client
+	guildID              string
+	channelID            string
+	allowDeleteMessage   bool
+	allowDeleteForumPost bool
+	retryDelay           time.Duration
 
 	// mu is a pointer so Guild views share one cache with their parent.
 	mu       *sync.Mutex
+	tagMu    *sync.Mutex
 	channels map[string][]*discordgo.Channel
 }
 
@@ -95,12 +99,14 @@ func New(opts Options) (*Client, error) {
 		retryDelay = indexRetryDelay
 	}
 	return &Client{
-		client:             client,
-		guildID:            strings.TrimSpace(opts.GuildID),
-		allowDeleteMessage: opts.AllowDeleteMessage,
-		retryDelay:         retryDelay,
-		mu:                 &sync.Mutex{},
-		channels:           map[string][]*discordgo.Channel{},
+		client:               client,
+		guildID:              strings.TrimSpace(opts.GuildID),
+		allowDeleteMessage:   opts.AllowDeleteMessage,
+		allowDeleteForumPost: opts.AllowDeleteForumPost,
+		retryDelay:           retryDelay,
+		mu:                   &sync.Mutex{},
+		tagMu:                &sync.Mutex{},
+		channels:             map[string][]*discordgo.Channel{},
 	}, nil
 }
 
@@ -185,6 +191,19 @@ func (c *Client) channelFor(ctx context.Context, guildID, reference string) (*di
 	return c.resolveChannel(ctx, resolvedGuild, reference)
 }
 
+// messageChannelFor rejects forum containers before calling a message endpoint.
+// A forum's posts are threads; messages belong to those threads, not the forum.
+func (c *Client) messageChannelFor(ctx context.Context, guildID, reference string) (*discordgo.Channel, error) {
+	channel, err := c.channelFor(ctx, guildID, reference)
+	if err != nil {
+		return nil, err
+	}
+	if channel.Type == discordgo.ChannelTypeGuildForum {
+		return nil, errors.New("this channel is a forum, not a message thread; choose a forum post's thread ID to read or change its messages. Sending a new forum post requires a title and starter message.")
+	}
+	return channel, nil
+}
+
 // resolveGuild picks the guild to act on.
 //
 // A configured guild wins over the argument: it is a restriction, not a default, and
@@ -265,10 +284,20 @@ func (c *Client) lookupChannel(ctx context.Context, guildID, wanted string, refr
 			return channel, nil
 		}
 	}
+	var matched *discordgo.Channel
 	for _, channel := range channels {
 		if strings.EqualFold(channel.Name, wanted) {
-			return channel, nil
+			if matched != nil {
+				return nil, errors.New("this channel or post name is ambiguous; use its ID instead")
+			}
+			matched = channel
 		}
+	}
+	if matched != nil {
+		return matched, nil
+	}
+	if c.channelID != "" {
+		return nil, errors.New("the pinned channel was not found in this server; check its ID and the bot's access")
 	}
 	return nil, errors.Errorf("channel %q not found. Available: %s", wanted, channelNames(channels))
 }

@@ -66,6 +66,20 @@ func (f *fakeClient) ActiveThreads(context.Context, string) ([]*discordgo.Channe
 	return f.threads, nil
 }
 
+func (f *fakeClient) ArchivedThreads(context.Context, string, string, int) (*discordgo.ThreadsList, error) {
+	return &discordgo.ThreadsList{}, f.err
+}
+
+func (f *fakeClient) CreateForumPost(context.Context, string, string, []string, *discordgo.MessageSend) (*discord.ForumPostCreation, error) {
+	return &discord.ForumPostCreation{}, f.err
+}
+
+func (f *fakeClient) DeleteChannel(context.Context, string) error { return f.err }
+
+func (f *fakeClient) EditChannel(context.Context, string, *discordgo.ChannelEdit) (*discordgo.Channel, error) {
+	return &discordgo.Channel{}, f.err
+}
+
 func (f *fakeClient) Channel(_ context.Context, channelID string) (*discordgo.Channel, error) {
 	if channel, ok := f.lookupByID[channelID]; ok {
 		return channel, nil
@@ -89,7 +103,15 @@ func (f *fakeClient) SendMessage(_ context.Context, _, content, _ string) (*disc
 		return nil, errors.New("rate limited")
 	}
 	f.sentContents = append(f.sentContents, content)
-	return &discordgo.Message{ID: "m" + content[:1]}, nil
+	id := "m-attachment"
+	if content != "" {
+		id = "m" + content[:1]
+	}
+	return &discordgo.Message{ID: id}, nil
+}
+
+func (f *fakeClient) SendMessageWithFiles(ctx context.Context, channelID, content, replyTo string, _ []*discordgo.File) (*discordgo.Message, error) {
+	return f.SendMessage(ctx, channelID, content, replyTo)
 }
 
 func (f *fakeClient) EditMessage(_ context.Context, _, messageID, _ string) (*discordgo.Message, error) {
@@ -116,6 +138,7 @@ func clientWith(client discord.Client, guildID string, allowDelete bool) *Client
 		guildID:            guildID,
 		allowDeleteMessage: allowDelete,
 		mu:                 &sync.Mutex{},
+		tagMu:              &sync.Mutex{},
 		channels:           map[string][]*discordgo.Channel{},
 	}
 }
@@ -190,7 +213,9 @@ func toolsOf(t *testing.T, session *mcp.ClientSession) map[string]*mcp.Tool {
 }
 
 func TestRegisterExposesEveryTool(t *testing.T) {
-	byName := toolsOf(t, connect(t, newFakeClient(), "", true))
+	client := clientWith(newFakeClient(), "", true)
+	client.allowDeleteForumPost = true
+	byName := toolsOf(t, connectClient(t, client))
 
 	for name, tool := range byName {
 		assert.NotEmpty(t, tool.Description, "%s needs a description", name)
@@ -200,12 +225,15 @@ func TestRegisterExposesEveryTool(t *testing.T) {
 	for _, want := range []string{
 		"list_guilds", "list_channels", "read_messages", "get_message",
 		"search_messages", "send_message", "edit_message", "delete_message", "add_reaction",
+		"list_forums", "get_forum", "list_forum_posts", "create_forum_post", "delete_forum_post",
+		"create_forum_tag", "set_forum_post_tags",
+		"read_forum_post", "rename_forum_post",
 	} {
 		assert.Contains(t, byName, want)
 	}
-	assert.Len(t, byName, 9, "keep the surface small enough to stay cheap in context")
+	assert.Len(t, byName, 18, "keep the surface small enough to stay cheap in context")
 
-	for _, name := range []string{"list_guilds", "list_channels", "read_messages", "get_message", "search_messages"} {
+	for _, name := range []string{"list_guilds", "list_channels", "read_messages", "get_message", "search_messages", "list_forums", "get_forum", "list_forum_posts", "read_forum_post"} {
 		assert.True(t, byName[name].Annotations.ReadOnlyHint, "%s must be marked read-only", name)
 	}
 	require.NotNil(t, byName["delete_message"].Annotations.DestructiveHint)
@@ -233,7 +261,7 @@ func TestRegisterWithholdsToolsTheConfigurationRulesOut(t *testing.T) {
 			for _, name := range test.absent {
 				assert.NotContains(t, byName, name)
 			}
-			assert.Len(t, byName, 9-len(test.absent))
+			assert.Len(t, byName, 17-len(test.absent))
 			assert.Contains(t, byName, "list_channels", "the unconditional tools always register")
 		})
 	}
@@ -277,7 +305,7 @@ func TestToolSchemasMarkOnlyTrueRequirements(t *testing.T) {
 		}
 	}
 	assert.Equal(t, []string{"channel"}, required["read_messages"])
-	assert.ElementsMatch(t, []string{"channel", "content"}, required["send_message"])
+	assert.Equal(t, []string{"channel"}, required["send_message"])
 	assert.ElementsMatch(t, []string{"channel", "message_id", "emoji"}, required["add_reaction"])
 	assert.Empty(t, required["list_guilds"])
 	assert.Empty(t, required["search_messages"], "every search filter is optional on its own")
@@ -396,7 +424,7 @@ func TestReadMessagesConciseOmitsProvenance(t *testing.T) {
 
 func TestReadMessagesPagingNote(t *testing.T) {
 	client := newFakeClient()
-	for index := 0; index < 3; index++ {
+	for index := range 3 {
 		client.messages = append(client.messages, message(string(rune('a'+index)), "ada", "hi"))
 	}
 	c := newClient(client)
@@ -499,6 +527,71 @@ func TestChannelViewIgnoresTheSuppliedChannel(t *testing.T) {
 	output, err := pinned.ReadMessages(context.Background(), ReadMessagesInput{Channel: "100000000000000002"})
 	require.NoError(t, err)
 	assert.Equal(t, "#general", output.Channel, "the pinned channel wins over the argument")
+}
+
+func TestChannelViewListsOnlyItsPinnedChannel(t *testing.T) {
+	for _, include := range []string{"", "all"} {
+		t.Run(include, func(t *testing.T) {
+			client := newFakeClient()
+			pinned := newClient(client).Channel("100000000000000001")
+
+			output, err := pinned.ListChannels(context.Background(), ListChannelsInput{GuildID: "g2", Include: include})
+
+			require.NoError(t, err)
+			assert.Equal(t, "g1", output.Guild)
+			require.Len(t, output.Channels, 1)
+			assert.Equal(t, "100000000000000001", output.Channels[0].ID)
+			assert.Equal(t, "Text Channels", output.Channels[0].Category)
+			assert.Empty(t, output.Note)
+		})
+	}
+}
+
+func TestChannelViewListsAPinnedThreadWithoutIncludeAll(t *testing.T) {
+	for _, archived := range []bool{false, true} {
+		t.Run(map[bool]string{false: "active", true: "archived"}[archived], func(t *testing.T) {
+			client := newFakeClient()
+			thread := client.threads[0]
+			thread.GuildID = "g1"
+			if archived {
+				client.threads = nil
+				client.lookupByID[thread.ID] = thread
+			}
+			pinned := newClient(client).Channel(thread.ID)
+
+			output, err := pinned.ListChannels(context.Background(), ListChannelsInput{})
+
+			require.NoError(t, err)
+			require.Len(t, output.Channels, 1)
+			assert.Equal(t, thread.ID, output.Channels[0].ID)
+			assert.Equal(t, "thread", output.Channels[0].Type)
+			assert.Empty(t, output.Note)
+		})
+	}
+}
+
+func TestChannelViewRefusesAnUnavailableOrForeignPin(t *testing.T) {
+	for _, foreign := range []bool{false, true} {
+		t.Run(map[bool]string{false: "unavailable", true: "foreign"}[foreign], func(t *testing.T) {
+			client := newFakeClient()
+			const channelID = "300000000000000009"
+			if foreign {
+				client.lookupByID[channelID] = &discordgo.Channel{ID: channelID, GuildID: "g2", Name: "other-channel"}
+			}
+			pinned := newClient(client).Channel(channelID)
+
+			_, listErr := pinned.ListChannels(context.Background(), ListChannelsInput{})
+			_, searchErr := pinned.SearchMessages(context.Background(), SearchMessagesInput{Query: "hello"})
+
+			for _, err := range []error{listErr, searchErr} {
+				require.Error(t, err)
+				assert.Contains(t, err.Error(), "pinned channel")
+				assert.NotContains(t, err.Error(), "#general")
+				assert.NotContains(t, err.Error(), "other-channel")
+			}
+			assert.Zero(t, client.searchCalls)
+		})
+	}
 }
 
 func TestListChannelsExcludesThreadsByDefault(t *testing.T) {

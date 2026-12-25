@@ -11,12 +11,17 @@ gazelle(
 go_library(
     name = "discord-mcp",
     srcs = [
+        "attachments.go",
         "client.go",
+        "forum.go",
         "list.go",
         "mcp.go",
+        "post_read.go",
+        "post_write.go",
         "read.go",
         "render.go",
         "search.go",
+        "tags.go",
         "write.go",
     ],
     importpath = "github.com/justinswe/discord-mcp",
@@ -55,6 +60,8 @@ go_test(
     srcs = [
         "discordmcp_test.go",
         "example_test.go",
+        "forum_test.go",
+        "message_http_test.go",
     ],
     embed = [":discord-mcp"],
     deps = [

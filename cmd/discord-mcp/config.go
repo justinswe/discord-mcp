@@ -10,9 +10,10 @@ import (
 
 // serverConfig is the operator configuration for the MCP server.
 type serverConfig struct {
-	discordBotToken    string
-	guildID            string
-	allowDeleteMessage bool
+	discordBotToken      string
+	guildID              string
+	allowDeleteMessage   bool
+	allowDeleteForumPost bool
 }
 
 func newRootCommand() *cobra.Command {
@@ -29,6 +30,7 @@ func newRootCommand() *cobra.Command {
 	flags.StringVar(&cfg.guildID, "guild-id", cfg.guildID, "Restrict every tool to this Discord server; empty exposes all servers the bot has joined")
 	// Deletion cannot be undone, so the tool is withheld until an operator asks for it.
 	flags.BoolVar(&cfg.allowDeleteMessage, "allow-delete-message", cfg.allowDeleteMessage, "Expose the delete_message tool")
+	flags.BoolVar(&cfg.allowDeleteForumPost, "allow-delete-forum-post", cfg.allowDeleteForumPost, "Expose deletion of bot-authored forum posts")
 
 	command.AddCommand(&cobra.Command{
 		Use:   "version",

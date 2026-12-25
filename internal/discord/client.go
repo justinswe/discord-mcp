@@ -5,6 +5,8 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
+	"net/url"
+	"strconv"
 
 	"github.com/bwmarrin/discordgo"
 	"github.com/justinswe/std/errors"
@@ -20,10 +22,15 @@ type Client interface {
 	Guilds(ctx context.Context) ([]*discordgo.UserGuild, error)
 	GuildChannels(ctx context.Context, guildID string) ([]*discordgo.Channel, error)
 	ActiveThreads(ctx context.Context, guildID string) ([]*discordgo.Channel, error)
+	ArchivedThreads(ctx context.Context, channelID, before string, limit int) (*discordgo.ThreadsList, error)
+	CreateForumPost(ctx context.Context, channelID, title string, tags []string, message *discordgo.MessageSend) (*ForumPostCreation, error)
+	DeleteChannel(ctx context.Context, channelID string) error
+	EditChannel(ctx context.Context, channelID string, edit *discordgo.ChannelEdit) (*discordgo.Channel, error)
 	Channel(ctx context.Context, channelID string) (*discordgo.Channel, error)
 	Messages(ctx context.Context, channelID string, limit int, before, after, around string) ([]*discordgo.Message, error)
 	Message(ctx context.Context, channelID, messageID string) (*discordgo.Message, error)
 	SendMessage(ctx context.Context, channelID, content, replyToID string) (*discordgo.Message, error)
+	SendMessageWithFiles(ctx context.Context, channelID, content, replyToID string, files []*discordgo.File) (*discordgo.Message, error)
 	EditMessage(ctx context.Context, channelID, messageID, content string) (*discordgo.Message, error)
 	DeleteMessage(ctx context.Context, channelID, messageID string) error
 	AddReaction(ctx context.Context, channelID, messageID, emoji string) error
@@ -100,6 +107,25 @@ func (c restClient) ActiveThreads(ctx context.Context, guildID string) ([]*disco
 	return threads.Threads, nil
 }
 
+// ArchivedThreads preserves fractional-second cursors, which the SDK's timestamp
+// formatter would otherwise truncate and potentially skip posts between pages.
+func (c restClient) ArchivedThreads(ctx context.Context, channelID, before string, limit int) (*discordgo.ThreadsList, error) {
+	endpoint := discordgo.EndpointChannelPublicArchivedThreads(channelID)
+	query := url.Values{"limit": {strconv.Itoa(limit)}}
+	if before != "" {
+		query.Set("before", before)
+	}
+	body, err := c.session.RequestWithBucketID(http.MethodGet, endpoint+"?"+query.Encode(), nil, endpoint, discordgo.WithContext(ctx))
+	if err != nil {
+		return nil, err
+	}
+	var result discordgo.ThreadsList
+	if err := json.Unmarshal(body, &result); err != nil {
+		return nil, errors.Wrap(err, "decode archived posts")
+	}
+	return &result, nil
+}
+
 // Channel reads one channel or thread by ID.
 func (c restClient) Channel(ctx context.Context, channelID string) (*discordgo.Channel, error) {
 	return c.session.Channel(channelID, discordgo.WithContext(ctx))
@@ -117,7 +143,12 @@ func (c restClient) Message(ctx context.Context, channelID, messageID string) (*
 
 // SendMessage posts one message, optionally as a reply.
 func (c restClient) SendMessage(ctx context.Context, channelID, content, replyToID string) (*discordgo.Message, error) {
+	return c.SendMessageWithFiles(ctx, channelID, content, replyToID, nil)
+}
+
+func (c restClient) SendMessageWithFiles(ctx context.Context, channelID, content, replyToID string, files []*discordgo.File) (*discordgo.Message, error) {
 	send := &discordgo.MessageSend{Content: content, AllowedMentions: allowedMentions()}
+	send.Files = files
 	if replyToID != "" {
 		send.Reference = &discordgo.MessageReference{ChannelID: channelID, MessageID: replyToID}
 	}

@@ -10,12 +10,12 @@ import (
 	"github.com/justinswe/std/errors"
 )
 
-// SearchMessagesInput filters a guild-wide message search. At least one of Query,
-// AuthorID, or Channel is required.
+// SearchMessagesInput filters a message search. At least one of Query, AuthorID,
+// or Channel is required unless the client is scoped to a channel.
 type SearchMessagesInput struct {
-	Query          string `json:"query,omitempty" jsonschema:"Text to find in message content, up to 1024 characters. At least one of query, author_id, or channel is required."`
+	Query          string `json:"query,omitempty" jsonschema:"Text to find in message content, up to 1024 characters. At least one of query, author_id, or channel is required unless the client is scoped to a channel."`
 	AuthorID       string `json:"author_id,omitempty" jsonschema:"Restrict results to this user ID. Message authors returned by read_messages carry their IDs in the detailed response format."`
-	Channel        string `json:"channel,omitempty" jsonschema:"Restrict results to one channel: an ID, a name, or #name."`
+	Channel        string `json:"channel,omitempty" jsonschema:"Restrict results to one channel: an ID, a name, or #name. Ignored when the client is scoped to one channel."`
 	GuildID        string `json:"guild_id,omitempty" jsonschema:"Discord server ID to search. Ignored when the client is scoped to one guild."`
 	Sort           string `json:"sort,omitempty" jsonschema:"'relevance' (default) or 'timestamp' for newest first."`
 	Limit          int    `json:"limit,omitempty" jsonschema:"How many results to return, 1-25. Defaults to 25."`
@@ -31,9 +31,9 @@ type SearchMessagesOutput struct {
 	Note         string    `json:"note,omitempty"`
 }
 
-// SearchMessages runs a guild-wide message search.
+// SearchMessages searches a guild, restricted to the pinned channel when set.
 func (c *Client) SearchMessages(ctx context.Context, input SearchMessagesInput) (SearchMessagesOutput, error) {
-	if input.Query == "" && input.AuthorID == "" && input.Channel == "" {
+	if input.Query == "" && input.AuthorID == "" && input.Channel == "" && c.channelID == "" {
 		return SearchMessagesOutput{}, errors.New("search_messages needs at least one filter. " +
 			`Example: {"query": "deploy rollback", "sort": "timestamp"}`)
 	}
@@ -85,10 +85,10 @@ func (c *Client) buildSearchQuery(ctx context.Context, guildID string, input Sea
 	if input.AuthorID != "" {
 		query.AuthorIDs = []string{input.AuthorID}
 	}
-	if input.Channel == "" {
+	if input.Channel == "" && c.channelID == "" {
 		return query, nil
 	}
-	channel, err := c.resolveChannel(ctx, guildID, input.Channel)
+	channel, err := c.channelFor(ctx, guildID, input.Channel)
 	if err != nil {
 		return query, err
 	}

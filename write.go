@@ -5,16 +5,18 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/bwmarrin/discordgo"
 	"github.com/justinswe/discord-mcp/internal/discord"
 	"github.com/justinswe/std/errors"
 )
 
 // SendMessageInput is one message to post, optionally as a reply.
 type SendMessageInput struct {
-	Channel          string `json:"channel" jsonschema:"Channel or thread to post in: an ID, a name, or #name."`
-	Content          string `json:"content" jsonschema:"Message text. Content longer than 2000 characters is sent as several consecutive messages."`
-	GuildID          string `json:"guild_id,omitempty" jsonschema:"Discord server ID. Ignored when the client is scoped to one guild."`
-	ReplyToMessageID string `json:"reply_to_message_id,omitempty" jsonschema:"Message ID to reply to. Only the first message of a split reply is threaded to it."`
+	Channel          string   `json:"channel" jsonschema:"Channel or thread to post in: an ID, a name, or #name."`
+	Content          string   `json:"content,omitempty" jsonschema:"Message text, required unless attachments are provided. Content longer than 2000 characters is split across messages."`
+	AttachmentPaths  []string `json:"attachment_paths,omitempty" jsonschema:"Local image/file paths readable by the MCP server, at most ten files and 20 MiB total. Sent only with the first message."`
+	GuildID          string   `json:"guild_id,omitempty" jsonschema:"Discord server ID. Ignored when the client is scoped to one guild."`
+	ReplyToMessageID string   `json:"reply_to_message_id,omitempty" jsonschema:"Message ID to reply to. Only the first message of a split reply is threaded to it."`
 }
 
 // SendMessageOutput reports every message the send produced, in posting order —
@@ -70,18 +72,30 @@ type AddReactionOutput struct {
 
 // SendMessage posts one message, splitting content Discord would reject.
 func (c *Client) SendMessage(ctx context.Context, input SendMessageInput) (SendMessageOutput, error) {
-	if strings.TrimSpace(input.Content) == "" {
+	if strings.TrimSpace(input.Content) == "" && len(input.AttachmentPaths) == 0 {
 		return SendMessageOutput{}, errors.New("content is required and cannot be blank.")
 	}
-	channel, err := c.channelFor(ctx, input.GuildID, input.Channel)
+	channel, err := c.messageChannelFor(ctx, input.GuildID, input.Channel)
+	if err != nil {
+		return SendMessageOutput{}, err
+	}
+	files, err := loadAttachments(input.AttachmentPaths)
 	if err != nil {
 		return SendMessageOutput{}, err
 	}
 	chunks := discord.SplitMessage(input.Content, discord.MessageLimit)
+	if len(chunks) == 0 {
+		chunks = []string{""}
+	}
 	output := SendMessageOutput{Channel: channelLabel(channel)}
 	replyTo := input.ReplyToMessageID
 	for index, chunk := range chunks {
-		sent, err := c.client.SendMessage(ctx, channel.ID, chunk, replyTo)
+		var sent *discordgo.Message
+		if index == 0 && len(files) > 0 {
+			sent, err = c.client.SendMessageWithFiles(ctx, channel.ID, chunk, replyTo, files)
+		} else {
+			sent, err = c.client.SendMessage(ctx, channel.ID, chunk, replyTo)
+		}
 		if err != nil {
 			return SendMessageOutput{}, partialSendFailure(index, chunks, output.MessageIDs, err)
 		}
@@ -121,7 +135,7 @@ func (c *Client) EditMessage(ctx context.Context, input EditMessageInput) (EditM
 		return EditMessageOutput{}, errors.Errorf("content is limited to %d characters when editing; Discord cannot split an edit.",
 			discord.MessageLimit)
 	}
-	channel, err := c.channelFor(ctx, input.GuildID, input.Channel)
+	channel, err := c.messageChannelFor(ctx, input.GuildID, input.Channel)
 	if err != nil {
 		return EditMessageOutput{}, err
 	}
@@ -138,7 +152,7 @@ func (c *Client) DeleteMessage(ctx context.Context, input DeleteMessageInput) (D
 	if input.MessageID == "" {
 		return DeleteMessageOutput{}, errors.New("message_id is required.")
 	}
-	channel, err := c.channelFor(ctx, input.GuildID, input.Channel)
+	channel, err := c.messageChannelFor(ctx, input.GuildID, input.Channel)
 	if err != nil {
 		return DeleteMessageOutput{}, err
 	}
@@ -156,7 +170,7 @@ func (c *Client) AddReaction(ctx context.Context, input AddReactionInput) (AddRe
 	if input.Emoji == "" {
 		return AddReactionOutput{}, errors.New(`emoji is required. Example: {"channel": "#general", "message_id": "123", "emoji": "👍"}`)
 	}
-	channel, err := c.channelFor(ctx, input.GuildID, input.Channel)
+	channel, err := c.messageChannelFor(ctx, input.GuildID, input.Channel)
 	if err != nil {
 		return AddReactionOutput{}, err
 	}
